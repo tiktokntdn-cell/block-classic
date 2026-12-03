@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>BLOCK CLASSIC — Live Mobile Preview</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="theme-obsidian_neon">
+  <div class="workspace-stage">
+    <!-- Portrait Mobile Game Viewport -->
+    <div class="phone-frame" id="phoneFrame">
+      <!-- Real-Time Weather Animated Backdrop Canvas -->
+      <canvas id="weatherCanvas" class="weather-canvas"></canvas>
+
+      <!-- Global Toast Notification -->
+      <div id="toastBanner" class="toast-banner hidden"></div>
+
+      <!-- 1. SPLASH SCREEN -->
+      <section id="screen-splash" class="screen active">
+        <div class="splash-center">
+          <div class="splash-emblem">
+            <div class="emblem-tile t1"></div>
+            <div class="emblem-tile t2"></div>
+            <div class="emblem-tile t3"></div>
+            <div class="emblem-tile t4">中</div>
+          </div>
+          <h1 class="brand-title">BLOCK <span>CLASSIC</span></h1>
+          <p class="brand-sub">3D TOWER • JEWEL CASCADE • CLASSIC</p>
+          <div class="splash-loader"><div class="splash-bar" id="splashBar"></div></div>
+          <div class="splash-ver">v1.0.0 • Unity C# + Live Real-Time Weather</div>
+        </div>
+      </section>
+
+      <!-- 2. MAIN MENU -->
+      <section id="screen-menu" class="screen">
+        <header class="top-bar">
+          <div class="weather-pill" id="menuWeatherPill" title="Real-Time Open-Meteo Weather">
+            <span class="w-icon" id="wIcon">☀️</span>
+            <div class="w-info">
+              <span class="w-main" id="wMain">Syncing...</span>
+              <span class="w-src" id="wSrc">Open-Meteo</span>
+            </div>
+          </div>
+          <div class="top-right-pills">
+            <div class="coin-pill"><span>🪙</span><strong id="menuCoins">150</strong></div>
+            <button class="vip-pill" id="menuVipBtn" data-nav="premium">👑 VIP</button>
+          </div>
+        </header>
+
+        <div class="menu-hero">
+          <div class="hero-badge" id="menuPremiumStatus">MODERN PREMIUM EDITION</div>
+          <h1 class="hero-title">BLOCK<br /><span>CLASSIC</span></h1>
+          <p class="hero-tagline">Master Classic Tetrominoes, Jewel Cascades &amp; the 3D Mahjong Tower.</p>
+
+          <div class="best-strip">
+            <div class="best-chip"><span>CLASSIC</span><strong id="bestClassicVal">0</strong></div>
+            <div class="best-chip"><span>NORMAL</span><strong id="bestNormalVal">0</strong></div>
+            <div class="best-chip"><span>HARD 3D</span><strong id="bestHardVal">0</strong></div>
+          </div>
+
+          <button class="btn-primary-glow" id="btnPlayMain" data-nav="modes">
+            <span>▶ PLAY NOW</span>
+          </button>
+
+          <div class="menu-grid">
+            <button class="glass-card-btn" data-nav="achievements">
+              <span class="card-ico">🏆</span>
+              <span>Achievements</span>
+              <small id="menuAchCount">0/10</small>
+            </button>
+            <button class="glass-card-btn" data-nav="themes">
+              <span class="card-ico">🎨</span>
+              <span>Themes</span>
+              <small id="menuThemeLabel">Obsidian</small>
+            </button>
+            <button class="glass-card-btn" data-nav="settings">
+              <span class="card-ico">⚙️</span>
+              <span>Settings</span>
+              <small>Audio &amp; Sky</small>
+            </button>
+            <button class="glass-card-btn gold-card" data-nav="premium">
+              <span class="card-ico">💎</span>
+              <span>Premium</span>
+              <small id="menuPremSub">Remove Ads</small>
+            </button>
+          </div>
+        </div>
+
+        <!-- Test AdMob Banner Slot (hidden when Premium active) -->
+        <div class="admob-banner" id="menuAdBanner">
+          <span class="ad-tag">TEST AD</span>
+          <span>Google AdMob Test Banner (ca-app-pub-3940256099942544)</span>
+        </div>
+      </section>
+
+      <!-- 3. MODE SELECTION -->
+      <section id="screen-modes" class="screen">
+        <header class="sub-header">
+          <button class="icon-btn" data-nav="menu">←</button>
+          <h2>SELECT MODE</h2>
+          <div class="coin-pill"><span>🪙</span><strong id="modesCoins">150</strong></div>
+        </header>
+
+        <div class="modes-list">
+          <!-- Mode 1: Classic -->
+          <div class="mode-card mode-classic">
+            <div class="mode-head">
+              <div>
+                <span class="mode-tag">MODE 1 • 2D MODERN</span>
+                <h3>CLASSIC</h3>
+              </div>
+              <div class="mode-best">Best: <strong id="cardBestClassic">0</strong></div>
+            </div>
+            <p class="mode-desc">Precision falling blocks with ghost preview, hold slot, combos &amp; progressive speed.</p>
+            <div class="diff-row" id="classicDiffRow">
+              <button class="diff-pill" data-diff="0">Easy</button>
+              <button class="diff-pill active" data-diff="1">Normal</button>
+              <button class="diff-pill" data-diff="2">Hard</button>
+            </div>
+            <button class="btn-mode-launch" id="launchClassicBtn">PLAY CLASSIC</button>
+          </div>
+
+          <!-- Mode 2: Normal (Normal.mp4) -->
+          <div class="mode-card mode-normal">
+            <div class="mode-head">
+              <div>
+                <span class="mode-tag jewel-tag">MODE 2 • JEWEL CASCADE</span>
+                <h3>NORMAL</h3>
+              </div>
+              <div class="mode-best">Best: <strong id="cardBestNormal">0</strong></div>
+            </div>
+            <p class="mode-desc">Multi-tier glossy jewel cliffs with valley drops, crystal shard bursts &amp; chain combos.</p>
+            <button class="btn-mode-launch jewel-btn" id="launchNormalBtn">PLAY NORMAL</button>
+          </div>
+
+          <!-- Mode 3: Hard (Hard.mp4) -->
+          <div class="mode-card mode-hard">
+            <div class="mode-head">
+              <div>
+                <span class="mode-tag jade-tag">MODE 3 • 3D CYLINDER TOWER</span>
+                <h3>HARD 3D</h3>
+              </div>
+              <div class="mode-best">Best: <strong id="cardBestHard">0</strong></div>
+            </div>
+            <p class="mode-desc">360° hollow 3D Mahjong tower with engraved red 中 tiles &amp; explosive rigid-body rings.</p>
+            <button class="btn-mode-launch jade-btn" id="launchHardBtn">PLAY HARD 3D</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. GAMEPLAY SCREEN -->
+      <section id="screen-gameplay" class="screen">
+        <header class="hud-bar">
+          <button class="icon-btn" id="btnPauseGame">⏸</button>
+          <div class="hud-stat">
+            <span>SCORE</span>
+            <strong id="hudScore">0</strong>
+          </div>
+          <div class="hud-stat">
+            <span id="hudUnitLabel">LINES</span>
+            <strong id="hudUnits">0</strong>
+          </div>
+          <div class="hud-stat">
+            <span>LEVEL</span>
+            <strong id="hudLevel">1</strong>
+          </div>
+          <div class="hud-mini-preview" title="Next Piece">
+            <span>NEXT</span>
+            <canvas id="nextPieceCanvas" width="46" height="36"></canvas>
+          </div>
+        </header>
+
+        <div class="gameplay-stage">
+          <canvas id="gameCanvas" class="game-canvas"></canvas>
+          <div id="comboPopup" class="combo-popup hidden">COMBO x2!</div>
+          <div id="hardHint" class="hard-hint hidden">Drag tower or use ◀ ▶ to spin 360° • Complete a full ring to DETONATE!</div>
+        </div>
+
+        <!-- Ergonomic Portrait Touch Controls -->
+        <div class="touch-controls">
+          <button class="ctrl-btn" id="ctrlLeft" title="Left / Spin Left">◀</button>
+          <button class="ctrl-btn" id="ctrlDown" title="Soft Drop">▼</button>
+          <button class="ctrl-btn accent" id="ctrlRotate" title="Rotate Piece">⟳</button>
+          <button class="ctrl-btn" id="ctrlRight" title="Right / Spin Right">▶</button>
+          <button class="ctrl-btn drop-btn" id="ctrlDrop" title="Hard Drop">⤓ DROP</button>
+        </div>
+      </section>
+
+      <!-- 5. PAUSE OVERLAY -->
+      <section id="screen-pause" class="screen modal-overlay">
+        <div class="modal-card">
+          <h2>PAUSED</h2>
+          <p class="modal-sub" id="pauseModeLabel">Classic Mode</p>
+          <div class="modal-actions">
+            <button class="btn-primary-glow" id="btnResume">▶ RESUME</button>
+            <button class="btn-secondary" id="btnRestart">↻ RESTART</button>
+            <button class="btn-secondary" id="btnPauseSettings" data-nav="settings">⚙️ SETTINGS</button>
+            <button class="btn-danger-ghost" id="btnQuitMenu">🏠 MAIN MENU</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. GAME OVER SCREEN -->
+      <section id="screen-gameover" class="screen modal-overlay">
+        <div class="modal-card">
+          <div class="record-badge hidden" id="goRecordBadge">✨ NEW PERSONAL RECORD!</div>
+          <h2>GAME OVER</h2>
+          <div class="go-score-box">
+            <span>FINAL SCORE</span>
+            <strong id="goFinalScore">0</strong>
+            <small id="goModeBest">Best: 0</small>
+          </div>
+          <div class="modal-actions">
+            <button class="btn-primary-glow" id="btnReplay">↻ PLAY AGAIN</button>
+            <button class="btn-reward-ad" id="btnRewardedAd">🎬 Watch Test Ad (+50 🪙)</button>
+            <button class="btn-secondary" data-nav="modes">🎮 CHANGE MODE</button>
+            <button class="btn-danger-ghost" data-nav="menu">🏠 MAIN MENU</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Test Interstitial Overlay (shown only between matches if non-Premium) -->
+      <div id="interstitialOverlay" class="interstitial-overlay hidden">
+        <div class="interstitial-card">
+          <span class="ad-tag">ADMOB TEST INTERSTITIAL</span>
+          <h3>Sponsored Test Ad</h3>
+          <p>Official Google Test Unit:<br /><code>ca-app-pub-3940256099942544/1033173712</code></p>
+          <p class="small-note">Never shown during active gameplay. Upgrade to Premium to remove all ads permanently.</p>
+          <button class="btn-primary-glow" id="btnCloseInterstitial">Close Test Ad ✕</button>
+        </div>
+      </div>
+
+      <!-- 7. ACHIEVEMENTS SCREEN -->
+      <section id="screen-achievements" class="screen">
+        <header class="sub-header">
+          <button class="icon-btn" data-nav="menu">←</button>
+          <h2>ACHIEVEMENTS</h2>
+          <div class="coin-pill"><span>🪙</span><strong id="achCoins">150</strong></div>
+        </header>
+        <div class="scroll-list" id="achievementsList"></div>
+      </section>
+
+      <!-- 8. SETTINGS SCREEN -->
+      <section id="screen-settings" class="screen">
+        <header class="sub-header">
+          <button class="icon-btn" id="btnSettingsBack" data-nav="menu">←</button>
+          <h2>SETTINGS</h2>
+          <span class="spacer"></span>
+        </header>
+        <div class="scroll-list settings-list">
+          <div class="setting-row">
+            <div><strong>Sound Effects (SFX)</strong><small>Mode-specific clicks, chimes &amp; explosions</small></div>
+            <input type="checkbox" id="optSfx" class="toggle-switch" checked />
+          </div>
+          <div class="setting-row">
+            <div><strong>Background Music</strong><small>Ambient synthesizer soundtrack</small></div>
+            <input type="checkbox" id="optMusic" class="toggle-switch" checked />
+          </div>
+          <div class="setting-row">
+            <div><strong>Real-Time Weather Visuals</strong><small>Sun, clouds, rain, lightning &amp; starry night</small></div>
+            <input type="checkbox" id="optWeather" class="toggle-switch" checked />
+          </div>
+          <div class="setting-row">
+            <div><strong>Haptic Vibration</strong><small>Tactile feedback on mobile devices</small></div>
+            <input type="checkbox" id="optVibration" class="toggle-switch" checked />
+          </div>
+
+          <div class="weather-panel-card">
+            <div class="wp-head">
+              <strong>Live Weather Telemetry</strong>
+              <span class="source-chip" id="settingsWeatherSource">Offline Default</span>
+            </div>
+            <p id="settingsWeatherDesc">Press Sync to query real Open-Meteo data using browser geolocation.</p>
+            <button class="btn-secondary" id="btnSyncWeatherNow">🌍 Sync Real-Time Weather (Open-Meteo)</button>
+          </div>
+
+          <div class="weather-panel-card">
+            <div class="wp-head"><strong>Visual Weather Effect Preview (QA Only)</strong></div>
+            <p class="small-note">Test visual shaders without claiming real-world weather data:</p>
+            <div class="weather-preview-chips">
+              <button class="chip-btn" data-wpreview="0">☀️ Sun</button>
+              <button class="chip-btn" data-wpreview="1">☁️ Cloud</button>
+              <button class="chip-btn" data-wpreview="2">🌧️ Rain</button>
+              <button class="chip-btn" data-wpreview="3">⛈️ Heavy</button>
+              <button class="chip-btn" data-wpreview="4">⚡ Storm</button>
+              <button class="chip-btn" data-wpreview="5">🌙 Night</button>
+            </div>
+          </div>
+
+          <button class="btn-danger-ghost" id="btnResetProgress">🗑 Reset Offline Save Data</button>
+        </div>
+      </section>
+
+      <!-- 9. THEME SELECTION SCREEN -->
+      <section id="screen-themes" class="screen">
+        <header class="sub-header">
+          <button class="icon-btn" data-nav="menu">←</button>
+          <h2>THEMES</h2>
+          <div class="coin-pill"><span>🪙</span><strong id="themesCoins">150</strong></div>
+        </header>
+        <div class="scroll-list" id="themesList"></div>
+      </section>
+
+      <!-- 10. PREMIUM SCREEN -->
+      <section id="screen-premium" class="screen">
+        <header class="sub-header">
+          <button class="icon-btn" data-nav="menu">←</button>
+          <h2>PREMIUM</h2>
+          <span class="spacer"></span>
+        </header>
+        <div class="premium-hero">
+          <div class="crown-orb">👑</div>
+          <h3>BLOCK CLASSIC PREMIUM</h3>
+          <p class="prem-sub">One-time purchase • Keep forever • No subscription</p>
+          <ul class="prem-perks">
+            <li>✅ Remove ALL Banner &amp; Interstitial Ads permanently</li>
+            <li>✅ Instant +500 Bonus Coins to unlock Themes</li>
+            <li>✅ Exclusive VIP Crown Badge on Main Menu</li>
+            <li>✅ Full Offline Play across all 3 Modes</li>
+          </ul>
+          <div class="sandbox-notice" id="iapSandboxNotice">
+            Development Sandbox Mode: Simulates one-time IAP flow without real billing until Google Play / App Store keys are configured.
+          </div>
+          <button class="btn-primary-glow gold-glow" id="btnBuyPremium">💎 UNLOCK PREMIUM ($2.99 Sandbox)</button>
+          <button class="btn-secondary" id="btnRestorePremium">↻ Restore Purchases</button>
+        </div>
+      </section>
+    </div>
+
+    <!-- Side QA / Live Inspector Panel (Desktop Windows 11 Preview Aid) -->
+    <aside class="dev-inspector" id="devInspector">
+      <div class="dev-title">BLOCK CLASSIC • LIVE PREVIEW</div>
+      <div class="dev-metrics">
+        <div><span>FPS</span><strong id="devFps">60</strong></div>
+        <div><span>SCREEN</span><strong id="devScreen">splash</strong></div>
+        <div><span>WEATHER</span><strong id="devWeather">Syncing</strong></div>
+        <div><span>ADS</span><strong id="devAds">Test Mode</strong></div>
+      </div>
+      <div class="dev-section">
+        <div class="dev-label">Quick Jump (10 Screens)</div>
+        <div class="dev-btn-grid">
+          <button data-nav="splash">1.Splash</button>
+          <button data-nav="menu">2.Menu</button>
+          <button data-nav="modes">3.Modes</button>
+          <button id="devQuickClassic">4a.Classic</button>
+          <button id="devQuickNormal">4b.Normal</button>
+          <button id="devQuickHard">4c.Hard 3D</button>
+          <button data-nav="achievements">7.Achiev</button>
+          <button data-nav="settings">8.Settings</button>
+          <button data-nav="themes">9.Themes</button>
+          <button data-nav="premium">10.VIP</button>
+        </div>
+      </div>
+      <div class="dev-section">
+        <div class="dev-label">Controls</div>
+        <p class="dev-help">
+          <b>← / → or A / D</b>: Move / Spin 3D Tower<br />
+          <b>↑ / W</b>: Rotate Piece<br />
+          <b>↓ / S</b>: Soft Drop<br />
+          <b>Space</b>: Hard Drop / Detonate<br />
+          <b>C</b>: Hold Piece (Classic)<br />
+          <b>Mouse Drag</b>: Orbit 3D Mahjong Tower
+        </p>
+      </div>
+      <div class="dev-section">
+        <button class="dev-qa-btn" id="btnRunQaSelfTest">🧪 Run Live Runtime Self-Check</button>
+        <pre id="qaLog" class="qa-log">Ready.</pre>
+      </div>
+    </aside>
+  </div>
+
+  <script src="js/state.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/weather.js"></script>
+  <script src="js/modeClassic.js"></script>
+  <script src="js/modeNormal.js"></script>
+  <script src="js/modeHard3D.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

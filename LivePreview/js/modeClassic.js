@@ -1,0 +1,302 @@
+// Mode 1: CLASSIC — Modern 2D Falling Block Engine (Easy / Normal / Hard, Ghost, Hold, Particles)
+window.ModeClassic = (function () {
+  const W = 10, H = 20;
+  const SHAPES = {
+    1: [[-1,0],[0,0],[1,0],[2,0]],   // I
+    2: [[0,0],[1,0],[0,1],[1,1]],    // O
+    3: [[-1,0],[0,0],[1,0],[0,1]],   // T
+    4: [[-1,0],[0,0],[0,1],[1,1]],   // S
+    5: [[-1,1],[0,1],[0,0],[1,0]],   // Z
+    6: [[-1,1],[-1,0],[0,0],[1,0]],  // J
+    7: [[1,1],[-1,0],[0,0],[1,0]]    // L
+  };
+  const COLORS = {
+    1: ["#38bdf8", "#0284c7"],
+    2: ["#facc15", "#ca8a04"],
+    3: ["#c084fc", "#7e22ce"],
+    4: ["#4ade80", "#16a34a"],
+    5: ["#fb7185", "#e11d48"],
+    6: ["#60a5fa", "#2563eb"],
+    7: ["#fb923c", "#ea580c"]
+  };
+
+  function rotateCells(kind, rot) {
+    const base = SHAPES[kind];
+    if (kind === 2 || rot % 4 === 0) return base.map(p => [p[0], p[1]]);
+    return base.map(([x, y]) => {
+      let cx = x, cy = y;
+      for (let r = 0; r < ((rot % 4) + 4) % 4; r++) {
+        const nx = cy, ny = -cx;
+        cx = nx; cy = ny;
+      }
+      return [cx, cy];
+    });
+  }
+
+  class ClassicGame {
+    constructor(difficulty, callbacks) {
+      this.difficulty = difficulty || 1;
+      this.cb = callbacks || {};
+      this.grid = Array.from({ length: H }, () => Array(W).fill(0));
+      this.score = 0;
+      this.lines = 0;
+      this.level = 1;
+      this.combo = 0;
+      this.gameOver = false;
+      this.bag = [];
+      this.held = 0;
+      this.canHold = true;
+      this.particles = [];
+      this.flashRows = [];
+      this.fallTimer = 0;
+
+      this.nextKind = this.popBag();
+      this.spawnNext();
+    }
+
+    popBag() {
+      if (this.bag.length === 0) {
+        this.bag = [1, 2, 3, 4, 5, 6, 7];
+        for (let i = this.bag.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [this.bag[i], this.bag[j]] = [this.bag[j], this.bag[i]];
+        }
+      }
+      return this.bag.pop();
+    }
+
+    getInterval() {
+      const base = this.difficulty === 0 ? 0.95 : (this.difficulty === 2 ? 0.42 : 0.72);
+      return Math.max(0.08, base * Math.pow(0.88, this.level - 1));
+    }
+
+    canPlace(kind, px, py, rot) {
+      const cells = rotateCells(kind, rot);
+      for (const [dx, dy] of cells) {
+        const x = px + dx, y = py + dy;
+        if (x < 0 || x >= W || y < 0 || y >= H) return false;
+        if (this.grid[y][x] !== 0) return false;
+      }
+      return true;
+    }
+
+    spawnSpecific(kind) {
+      this.kind = kind;
+      this.px = 4;
+      this.py = H - 2;
+      this.rot = 0;
+      if (!this.canPlace(this.kind, this.px, this.py, this.rot)) {
+        this.gameOver = true;
+        if (this.cb.onGameOver) this.cb.onGameOver(this.score);
+        return false;
+      }
+      return true;
+    }
+
+    spawnNext() {
+      const k = this.nextKind;
+      this.nextKind = this.popBag();
+      return this.spawnSpecific(k);
+    }
+
+    move(dx, dy) {
+      if (this.gameOver) return false;
+      if (this.canPlace(this.kind, this.px + dx, this.py + dy, this.rot)) {
+        this.px += dx;
+        this.py += dy;
+        if (dx !== 0 && window.BlockAudio) window.BlockAudio.playMove();
+        return true;
+      }
+      return false;
+    }
+
+    rotate() {
+      if (this.gameOver) return false;
+      const nr = (this.rot + 1) % 4;
+      for (const kx of [0, -1, 1, -2, 2]) {
+        if (this.canPlace(this.kind, this.px + kx, this.py, nr)) {
+          this.px += kx;
+          this.rot = nr;
+          if (window.BlockAudio) window.BlockAudio.playRotate();
+          return true;
+        }
+      }
+      return false;
+    }
+
+    hold() {
+      if (this.gameOver || !this.canHold) return false;
+      this.canHold = false;
+      if (this.held) {
+        const tmp = this.held;
+        this.held = this.kind;
+        this.spawnSpecific(tmp);
+      } else {
+        this.held = this.kind;
+        this.spawnNext();
+      }
+      if (window.BlockAudio) window.BlockAudio.playRotate();
+      return true;
+    }
+
+    hardDrop() {
+      if (this.gameOver) return;
+      let dist = 0;
+      while (this.canPlace(this.kind, this.px, this.py - 1, this.rot)) {
+        this.py--;
+        dist++;
+      }
+      this.lock(dist * 2);
+    }
+
+    getGhostY() {
+      let y = this.py;
+      while (this.canPlace(this.kind, this.px, y - 1, this.rot)) y--;
+      return y;
+    }
+
+    lock(bonus) {
+      for (const [dx, dy] of rotateCells(this.kind, this.rot)) {
+        const x = this.px + dx, y = this.py + dy;
+        if (y >= 0 && y < H && x >= 0 && x < W) this.grid[y][x] = this.kind;
+      }
+      if (window.BlockAudio) window.BlockAudio.playLand();
+
+      const full = [];
+      for (let y = 0; y < H; y++) {
+        if (this.grid[y].every(v => v !== 0)) full.push(y);
+      }
+
+      if (full.length > 0) {
+        this.combo++;
+        for (const r of full) {
+          for (let x = 0; x < W; x++) {
+            const col = COLORS[this.grid[r][x]] ? COLORS[this.grid[r][x]][0] : "#38bdf8";
+            for (let p = 0; p < 5; p++) {
+              this.particles.push({
+                gx: x + 0.5, gy: r + 0.5,
+                vx: (Math.random() - 0.5) * 9, vy: 2 + Math.random() * 6,
+                color: col, life: 0.75 + Math.random() * 0.35, size: 3 + Math.random() * 4
+              });
+            }
+          }
+        }
+        const remaining = this.grid.filter((_, idx) => !full.includes(idx));
+        while (remaining.length < H) remaining.push(Array(W).fill(0));
+        this.grid = remaining;
+
+        const basePts = [0, 100, 300, 500, 800][Math.min(full.length, 4)];
+        const mult = this.difficulty === 2 ? 2 : 1;
+        this.score += basePts * this.level * mult + (this.combo - 1) * 50;
+        this.lines += full.length;
+        this.level = 1 + Math.floor(this.lines / 10);
+
+        if (window.BlockAudio) window.BlockAudio.playBreak(this.combo);
+        if (this.cb.onCombo && (full.length >= 2 || this.combo >= 2)) {
+          this.cb.onCombo(full.length === 4 ? "TETRIS!" : `COMBO x${this.combo}!`);
+        }
+        if (this.cb.onProgress) this.cb.onProgress(this.score, this.lines, this.level, this.combo, full.length);
+      } else {
+        this.combo = 0;
+        this.score += bonus || 10;
+        if (this.cb.onProgress) this.cb.onProgress(this.score, this.lines, this.level, 0, 0);
+      }
+
+      this.canHold = true;
+      this.spawnNext();
+    }
+
+    update(dt) {
+      for (const p of this.particles) {
+        p.gx += p.vx * dt;
+        p.gy += p.vy * dt;
+        p.vy -= 18 * dt;
+        p.life -= dt;
+      }
+      this.particles = this.particles.filter(p => p.life > 0);
+
+      if (this.gameOver) return;
+      this.fallTimer += dt;
+      if (this.fallTimer >= this.getInterval()) {
+        this.fallTimer = 0;
+        if (!this.move(0, -1)) this.lock(0);
+      }
+    }
+
+    drawTile(ctx, x, y, size, kind, alpha) {
+      const [c1, c2] = COLORS[kind] || ["#94a3b8", "#475569"];
+      ctx.save();
+      ctx.globalAlpha = alpha !== undefined ? alpha : 1;
+      const g = ctx.createLinearGradient(x, y, x + size, y + size);
+      g.addColorStop(0, c1);
+      g.addColorStop(1, c2);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.roundRect(x + 1.5, y + 1.5, size - 3, size - 3, 5);
+      ctx.fill();
+      // Bevel specular top highlight
+      ctx.fillStyle = "rgba(255,255,255,0.35)";
+      ctx.fillRect(x + 4, y + 3, size - 8, 3);
+      ctx.restore();
+    }
+
+    render(ctx, cw, ch) {
+      ctx.clearRect(0, 0, cw, ch);
+      const cell = Math.floor(Math.min((cw - 24) / W, (ch - 20) / H));
+      const ox = Math.floor((cw - cell * W) / 2);
+      const oy = Math.floor((ch - cell * H) / 2);
+
+      // Board glass frame
+      ctx.fillStyle = "rgba(8, 13, 28, 0.84)";
+      ctx.fillRect(ox, oy, cell * W, cell * H);
+      ctx.strokeStyle = "rgba(255,255,255,0.06)";
+      ctx.lineWidth = 1;
+      for (let x = 0; x <= W; x++) {
+        ctx.beginPath(); ctx.moveTo(ox + x * cell, oy); ctx.lineTo(ox + x * cell, oy + cell * H); ctx.stroke();
+      }
+      for (let y = 0; y <= H; y++) {
+        ctx.beginPath(); ctx.moveTo(ox, oy + y * cell); ctx.lineTo(ox + cell * W, oy + y * cell); ctx.stroke();
+      }
+
+      // Placed grid
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          if (this.grid[y][x]) {
+            this.drawTile(ctx, ox + x * cell, oy + (H - 1 - y) * cell, cell, this.grid[y][x], 1);
+          }
+        }
+      }
+
+      // Ghost piece
+      if (!this.gameOver) {
+        const gy = this.getGhostY();
+        for (const [dx, dy] of rotateCells(this.kind, this.rot)) {
+          this.drawTile(ctx, ox + (this.px + dx) * cell, oy + (H - 1 - (gy + dy)) * cell, cell, this.kind, 0.22);
+        }
+        // Active piece
+        for (const [dx, dy] of rotateCells(this.kind, this.rot)) {
+          this.drawTile(ctx, ox + (this.px + dx) * cell, oy + (H - 1 - (this.py + dy)) * cell, cell, this.kind, 1);
+        }
+      }
+
+      // Particles
+      for (const p of this.particles) {
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(ox + p.gx * cell, oy + (H - p.gy) * cell, p.size, p.size);
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    renderNext(ctx, w, h) {
+      ctx.clearRect(0, 0, w, h);
+      const cells = SHAPES[this.nextKind];
+      const sz = 9;
+      for (const [dx, dy] of cells) {
+        this.drawTile(ctx, w / 2 + dx * sz - sz / 2, h / 2 - dy * sz - sz / 2, sz, this.nextKind, 1);
+      }
+    }
+  }
+
+  return { ClassicGame, SHAPES, rotateCells };
+})();
