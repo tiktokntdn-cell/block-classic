@@ -1,4 +1,5 @@
-// Mode-specific Procedural Web Audio Engine (Zero external MP3/WAV dependencies, works 100% offline)
+// Mode-specific Procedural Web Audio Engine
+// Includes Thunderous Brick-Shattering BOOM + Falling Rubble Cascade matching Hard.mp4!
 window.BlockAudio = (function () {
   let ctx = null;
   let musicInterval = null;
@@ -25,47 +26,124 @@ window.BlockAudio = (function () {
     activeMode = mode;
   }
 
-  function playTone(freqStart, freqEnd, dur, type, vol) {
+  function playTone(freqStart, freqEnd, dur, type, vol, delaySec) {
     if (!sfxAllowed()) return;
     const c = ensureCtx();
     if (!c) return;
+    const t0 = c.currentTime + (delaySec || 0);
     const osc = c.createOscillator();
     const gain = c.createGain();
     osc.type = type || "triangle";
-    osc.frequency.setValueAtTime(freqStart, c.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), c.currentTime + dur);
-    gain.gain.setValueAtTime(vol || 0.14, c.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, c.currentTime + dur);
+    osc.frequency.setValueAtTime(freqStart, t0);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(24, freqEnd), t0 + dur);
+    gain.gain.setValueAtTime(vol || 0.14, t0);
+    gain.gain.exponentialRampToValueAtTime(0.0008, t0 + dur);
     osc.connect(gain);
     gain.connect(c.destination);
-    osc.start();
-    osc.stop(c.currentTime + dur);
+    osc.start(t0);
+    osc.stop(t0 + dur + 0.02);
   }
 
   function playMove() {
     if (activeMode === "classic") playTone(520, 360, 0.055, "square", 0.06);
     else if (activeMode === "normal") playTone(360, 620, 0.06, "sine", 0.10);
-    else playMahjongClack();
+    else playBrickClack(0, 0.13);
   }
 
   function playRotate() {
-    if (activeMode === "hard") playMahjongClack();
+    if (activeMode === "hard") playBrickClack(0, 0.14);
     else playTone(620, 880, 0.075, "triangle", 0.09);
   }
 
   function playLand() {
-    if (activeMode === "hard") playMahjongClack();
-    else if (activeMode === "normal") playTone(260, 180, 0.07, "sine", 0.12);
-    else playTone(210, 120, 0.06, "triangle", 0.09);
+    if (activeMode === "hard") {
+      playBrickClack(0, 0.18);
+      playTone(170, 75, 0.08, "triangle", 0.14);
+    } else if (activeMode === "normal") {
+      playTone(260, 180, 0.07, "sine", 0.12);
+    } else {
+      playTone(210, 120, 0.06, "triangle", 0.09);
+    }
   }
 
-  function playMahjongClack() {
+  // Crisp stone/ceramic brick clack impact
+  function playBrickClack(delaySec, vol) {
     if (!sfxAllowed()) return;
     const c = ensureCtx();
     if (!c) return;
-    // Crisp ceramic ivory tile clack matching Hard.mp4
-    playTone(1950, 1420, 0.045, "triangle", 0.13);
-    playTone(3450, 2600, 0.03, "sine", 0.07);
+    const t0 = c.currentTime + (delaySec || 0);
+    const baseF = 1250 + Math.random() * 1400;
+    const osc = c.createOscillator();
+    const g = c.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(baseF, t0);
+    osc.frequency.exponentialRampToValueAtTime(baseF * 0.55, t0 + 0.045);
+    g.gain.setValueAtTime(vol || 0.12, t0);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.05);
+    osc.connect(g);
+    g.connect(c.destination);
+    osc.start(t0);
+    osc.stop(t0 + 0.055);
+  }
+
+  // Heavy cinematic BOOM + Brick Shatter Crack + Rain of Falling Broken Bricks (matching Hard.mp4 "đùng đùng gạch bể rớt xuống")
+  function playThunderousBrickExplosion(chainCount) {
+    if (!sfxAllowed()) return;
+    const c = ensureCtx();
+    if (!c) return;
+
+    const hits = Math.max(2, Math.min(4, (chainCount || 1) + 1));
+
+    for (let h = 0; h < hits; h++) {
+      const startDelay = h * 0.18;
+      const t0 = c.currentTime + startDelay;
+
+      // 1. Deep chest-thumping sub-bass "ĐÙNG!" shockwave kick
+      playTone(138 - h * 8, 28, 0.42, "sine", 0.42, startDelay);
+      playTone(92, 26, 0.36, "sawtooth", 0.18, startDelay);
+
+      // 2. Explosive low-mid debris blast noise (distorted stone burst)
+      const blastDur = 0.58;
+      const len = Math.floor(c.sampleRate * blastDur);
+      const buf = c.createBuffer(1, len, c.sampleRate);
+      const ch = buf.getChannelData(0);
+      let lp = 0;
+      for (let i = 0; i < len; i++) {
+        const p = i / len;
+        const env = Math.pow(1 - p, 2.1);
+        const raw = Math.random() * 2 - 1;
+        // Sharp crack transient in first 35ms, then heavy rumble
+        lp = lp * (p < 0.06 ? 0.35 : 0.84) + raw * (p < 0.06 ? 0.65 : 0.16);
+        ch[i] = Math.tanh(lp * 2.4) * env;
+      }
+      const src = c.createBufferSource();
+      src.buffer = buf;
+      const filter = c.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(2400, t0);
+      filter.frequency.exponentialRampToValueAtTime(240, t0 + blastDur);
+
+      const gain = c.createGain();
+      gain.gain.setValueAtTime(0.46, t0);
+      gain.gain.exponentialRampToValueAtTime(0.001, t0 + blastDur);
+
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(c.destination);
+      src.start(t0);
+    }
+
+    // 3. Cascading rain of falling broken bricks clattering down from mid-air ("gạch bể rớt lạch cạch lốp bốp")
+    const rubbleCount = 24;
+    for (let i = 0; i < rubbleCount; i++) {
+      const fallDelay = 0.08 + Math.random() * 0.85;
+      const vol = 0.045 + Math.random() * 0.09 * (1 - fallDelay * 0.6);
+      playBrickClack(fallDelay, vol);
+      // Secondary bounce on floor
+      if (i % 2 === 0) {
+        playTone(320 + Math.random() * 380, 110, 0.04, "square", vol * 0.45, fallDelay + 0.16);
+      }
+    }
   }
 
   function playBreak(combo) {
@@ -73,55 +151,32 @@ window.BlockAudio = (function () {
     const c = ensureCtx();
     if (!c) return;
     if (activeMode === "classic") {
+      // Punchy brick clear + ascending chord
+      playTone(115, 36, 0.22, "sine", 0.24);
       [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
-        setTimeout(() => playTone(f, f * 1.02, 0.18, "triangle", 0.11), idx * 35);
+        playTone(f, f * 1.02, 0.18, "triangle", 0.11, idx * 0.035);
       });
     } else if (activeMode === "normal") {
-      // Sparkling ascending crystal chime matching Normal.mp4
+      // Sparkling crystal shatter + ascending chime + crisp rubble crackle
       const mult = Math.pow(1.059463, Math.min((combo || 1) * 2, 14));
       [659.25, 987.77, 1318.51].forEach((f, i) => {
-        setTimeout(() => playTone(f * mult, f * mult * 1.01, 0.28, "sine", 0.12), i * 25);
+        playTone(f * mult, f * mult * 1.01, 0.28, "sine", 0.13, i * 0.025);
       });
+      for (let k = 0; k < 8; k++) playBrickClack(0.03 + k * 0.04, 0.06);
     } else {
-      // Deep 3D Mahjong ring explosion + tile cascade matching Hard.mp4
-      playExplosionNoise(0.48, 0.22);
-      playTone(115, 38, 0.36, "sawtooth", 0.18);
-      for (let i = 0; i < 4; i++) {
-        setTimeout(() => playMahjongClack(), 60 + i * 55);
-      }
+      // Hard 3D: Full cinematic ĐÙNG ĐÙNG brick explosion + falling rubble shower!
+      playThunderousBrickExplosion(combo || 1);
     }
-  }
-
-  function playExplosionNoise(dur, vol) {
-    const c = ensureCtx();
-    if (!c) return;
-    const len = Math.floor(c.sampleRate * dur);
-    const buf = c.createBuffer(1, len, c.sampleRate);
-    const ch = buf.getChannelData(0);
-    let lp = 0;
-    for (let i = 0; i < len; i++) {
-      const env = Math.exp(-(i / len) * 4.5);
-      lp = lp * 0.8 + (Math.random() * 2 - 1) * 0.2;
-      ch[i] = lp * env;
-    }
-    const src = c.createBufferSource();
-    src.buffer = buf;
-    const g = c.createGain();
-    g.gain.value = vol || 0.2;
-    src.connect(g);
-    g.connect(c.destination);
-    src.start();
   }
 
   function playThunder() {
     if (!sfxAllowed() || !window.BlockState.data.settings.weather) return;
-    playExplosionNoise(1.1, 0.14);
-    playTone(85, 32, 0.8, "sine", 0.12);
+    playTone(88, 28, 0.95, "sine", 0.18);
   }
 
   function playGameOver(isRecord) {
     const notes = isRecord ? [523.25, 659.25, 783.99, 1046.5] : [440, 392, 349.23, 261.63];
-    notes.forEach((n, i) => setTimeout(() => playTone(n, n, 0.24, "triangle", 0.11), i * 110));
+    notes.forEach((n, i) => playTone(n, n, 0.24, "triangle", 0.11, i * 0.11));
   }
 
   function updateWeatherAmbience(conditionIndex) {
@@ -161,16 +216,7 @@ window.BlockAudio = (function () {
       if (!window.BlockState.data.settings.music || !ctx || ctx.state !== "running") return;
       const f = scale[step % scale.length];
       step++;
-      const osc = ctx.createOscillator();
-      const g = ctx.createGain();
-      osc.type = "sine";
-      osc.frequency.value = f * 0.5;
-      g.gain.setValueAtTime(0.028, ctx.currentTime);
-      g.gain.exponentialRampToValueAtTime(0.0008, ctx.currentTime + 1.3);
-      osc.connect(g);
-      g.connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + 1.35);
+      playTone(f * 0.5, f * 0.5, 1.3, "sine", 0.025);
     }, 1500);
   }
 
@@ -181,6 +227,7 @@ window.BlockAudio = (function () {
     playRotate,
     playLand,
     playBreak,
+    playThunderousBrickExplosion,
     playThunder,
     playGameOver,
     updateWeatherAmbience,

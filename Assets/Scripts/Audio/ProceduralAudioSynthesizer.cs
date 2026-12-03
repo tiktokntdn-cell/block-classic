@@ -129,20 +129,43 @@ namespace BlockClassic.Audio
 
         private static float[] GenerateRingExplosion(float durationSec)
         {
-            int count = (int)(SampleRate * durationSec);
+            // Multi-hit heavy sub-bass "ĐÙNG ĐÙNG" shockwave + falling broken brick rubble clatter
+            int count = (int)(SampleRate * Math.Max(durationSec, 0.95f));
             float[] data = new float[count];
             Random rng = new Random(4242);
             float lp = 0f;
-            for (int i = 0; i < count; i++)
+
+            // Layer 1 & 2: Two staggered chest-thumping booms + blast rumble
+            for (int hit = 0; hit < 2; hit++)
             {
-                float t = (float)i / count;
-                float time = (float)i / SampleRate;
-                float env = (float)Math.Exp(-t * 5.0);
-                float sub = (float)Math.Sin(2.0 * Math.PI * (95.0 - 55.0 * t) * time) * 0.65f;
-                float noise = (float)(rng.NextDouble() * 2.0 - 1.0);
-                lp = lp * 0.82f + noise * 0.18f;
-                data[i] = (sub + lp * 0.7f) * env * 0.75f;
+                int offset = (int)(hit * 0.19f * SampleRate);
+                int hitLen = (int)(0.52f * SampleRate);
+                for (int j = 0; j < hitLen && (offset + j) < count; j++)
+                {
+                    float t = (float)j / hitLen;
+                    float time = (float)j / SampleRate;
+                    float env = (float)Math.Pow(1.0 - t, 2.2);
+                    float sub = (float)Math.Sin(2.0 * Math.PI * (132.0 - 95.0 * t) * time) * 0.65f;
+                    float noise = (float)(rng.NextDouble() * 2.0 - 1.0);
+                    lp = lp * (t < 0.06f ? 0.35f : 0.84f) + noise * (t < 0.06f ? 0.65f : 0.16f);
+                    data[offset + j] += (sub + lp * 0.72f) * env * 0.55f;
+                }
             }
+
+            // Layer 3: 18 staggered ceramic/brick rubble clacks falling from mid-air
+            for (int r = 0; r < 18; r++)
+            {
+                int rStart = (int)((0.08 + rng.NextDouble() * 0.75) * SampleRate);
+                int rLen = (int)(0.045 * SampleRate);
+                double freq = 1200.0 + rng.NextDouble() * 1600.0;
+                for (int j = 0; j < rLen && (rStart + j) < count; j++)
+                {
+                    float rt = (float)j / rLen;
+                    float rTime = (float)j / SampleRate;
+                    data[rStart + j] += (float)Math.Sin(2.0 * Math.PI * freq * rTime) * (float)Math.Exp(-rt * 18.0) * 0.16f;
+                }
+            }
+
             return data;
         }
 

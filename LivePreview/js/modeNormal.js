@@ -2,7 +2,7 @@
 // Features: 12x20 dark vertical-lined grid, multi-tier vibrant glossy beveled jewel cliffs & canyon valleys,
 // crystal shard shatter physics, glowing multi-stage cascade combos & floating score bursts!
 window.ModeNormal = (function () {
-  const W = 12, H = 20;
+  const W = 14, H = 22;
   const JEWELS = {
     1: { top: "#7dd3fc", mid: "#0ea5e9", bot: "#0369a1", glow: "#38bdf8" }, // Cyan Sapphire
     2: { top: "#fdba74", mid: "#f97316", bot: "#c2410c", glow: "#fb923c" }, // Amber Orange

@@ -332,6 +332,32 @@
     showToast(next ? "🗣️ Đã BẬT Giọng Mỏ Hỗn!" : "🔇 Đã TẮT Giọng Nói");
   });
 
+  // Toggle PC Test Panel visibility cleanly
+  const btnToggleDev = document.getElementById("btnToggleDevPanel");
+  const devPanel = document.getElementById("devInspector");
+  if (btnToggleDev && devPanel) {
+    btnToggleDev.addEventListener("click", () => {
+      const hidden = devPanel.classList.toggle("hidden");
+      btnToggleDev.textContent = hidden ? "🛠️ Hiện bảng Test PC" : "🛠️ Ẩn bảng Test PC";
+    });
+  }
+
+  // Test thunderous brick explosion + falling rubble SFX (+ live 3D visual wave if on Hard 3D!)
+  const btnTestBoom = document.getElementById("devTestBoom");
+  if (btnTestBoom) {
+    btnTestBoom.addEventListener("click", () => {
+      window.BlockAudio.ensureCtx();
+      window.BlockAudio.playThunderousBrickExplosion(3);
+      if (activeModeName === "hard" && activeGame && activeGame.queueRingWaveExplosion) {
+        activeGame.shake = 0.85;
+        const colors = Array.from({ length: window.ModeHard3D.COLS }, (_, i) => 1 + (i % 7));
+        activeGame.queueRingWaveExplosion(9, colors, 0);
+        activeGame.queueRingWaveExplosion(7, colors, 0.16);
+      }
+      window.BlockVoice.speak("mega", true);
+    });
+  }
+
   // Dev & Settings voice test buttons
   document.getElementById("btnTestVoiceLine").addEventListener("click", () => window.BlockVoice.speak("combo", true));
   document.getElementById("devVoiceSingle").addEventListener("click", () => window.BlockVoice.speak("single", true));
@@ -442,9 +468,9 @@
     cTest.move(1, 0); cTest.rotate(); cTest.hardDrop();
     check(cTest.score > 0, "Mode 1 Classic 3D blocks & scoring");
     const nTest = new window.ModeNormal.NormalJewelGame({});
-    for (let x = 0; x < 12; x++) nTest.grid[0][x] = 1;
+    for (let x = 0; x < 14; x++) nTest.grid[0][x] = 1;
     nTest.hardDrop();
-    check(nTest.rowsCleared >= 1 && nTest.shards.length > 0, "Mode 2 Normal Jewel shatter & shards");
+    check(nTest.rowsCleared >= 1 && nTest.shards.length > 0, "Mode 2 Normal 14-col Jewel shatter & shards");
     const hTest = new window.ModeHard3D.Hard3DMahjongTower({});
     for (let c = 0; c < window.ModeHard3D.COLS; c++) hTest.occupied[0][c] = 1;
     hTest.hardDrop();

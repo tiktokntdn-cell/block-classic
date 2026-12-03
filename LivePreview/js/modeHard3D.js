@@ -4,11 +4,11 @@
 // sculpted beveled blocks, per-pixel GLSL studio lighting + Fresnel rim light + hollow interior AO,
 // and sweeping 360° circumferential wave explosions launching hundreds of real 3D tumbling tiles!
 window.ModeHard3D = (function () {
-  const COLS = 32;
-  const RINGS = 20;
+  const COLS = 30;       // 15 visible columns across front half (matches Hard.mp4 14-15 tiles wide!)
+  const RINGS = 22;      // Deep tall tower with plenty of drop clearance
   const RADIUS = 4.65;
   const TILE_W = (2 * Math.PI * RADIUS / COLS) * 0.96;
-  const TILE_H = 0.82;   // Tall sleek 3D proportions matching Hard.mp4!
+  const TILE_H = 0.78;   // 15 visible tall sleek rings matching Hard.mp4!
   const TILE_D = 0.54;   // Authentic thick extruded 3D depth
 
   // Rich glossy 3D gemstone/acrylic vibrant color palette (RGB 0..1)
@@ -368,13 +368,13 @@ window.ModeHard3D = (function () {
       this.spawnNext();
     }
 
-    // Sculpt the iconic massive stepped spiral hollow cylinder centered DEAD-FRONT matching Hard.mp4!
+    // Sculpt the iconic massive stepped spiral hollow cylinder centered DEAD-FRONT matching Hard.mp4 (15 visible rings x 15 front cols)!
     buildSteppedTower() {
-      const initRings = 14;
+      const initRings = 15;
       for (let r = 0; r < initRings; r++) {
         // Symmetrical V-stepped spiral staircase gap right in the center front (just like Hard.mp4 00:00!)
-        const notchW = r < 4 ? 2 : (r < 7 ? 3 : (r < 10 ? 5 : (r < 12 ? 7 : 9)));
-        const shift = Math.floor((r - 5) * 0.35);
+        const notchW = r < 4 ? 2 : (r < 8 ? 3 : (r < 11 ? 5 : (r < 13 ? 7 : 9)));
+        const shift = Math.floor((r - 5) * 0.32);
         const notchStart = wrapCol(-Math.floor(notchW / 2) + shift);
         const ringColor = 1 + (Math.floor(r / 2) % 7);
         for (let c = 0; c < COLS; c++) {
@@ -621,9 +621,9 @@ window.ModeHard3D = (function () {
       const pw = Math.floor(cw * dpr);
       const ph = Math.floor(ch * dpr);
 
-      // Monumental Hard.mp4 Camera: full 360° cylinder cleanly framed left-to-right with headroom for falling 3D cluster!
-      const eye = [0, 17.8, 22.8];
-      const target = [0, 7.6, 0];
+      // Monumental Hard.mp4 Camera: 15 visible front columns x 15 tall rings cleanly framed with top drop space!
+      const eye = [0, 18.6, 23.6];
+      const target = [0, 8.0, 0];
       const sx = this.shake > 0 ? (Math.random() - 0.5) * 0.45 * this.shake : 0;
       const sy = this.shake > 0 ? (Math.random() - 0.5) * 0.45 * this.shake : 0;
 

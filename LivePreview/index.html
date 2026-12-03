@@ -4,9 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>BLOCK CLASSIC — Live Mobile Preview</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,500;0,600;0,700;0,800;0,900;1,700&family=Outfit:wght@700;800;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body class="theme-obsidian_neon">
+  <button id="btnToggleDevPanel" class="floating-pc-toggle" title="Ẩn hoặc hiện bảng điều khiển test trên PC">🛠️ Ẩn bảng Test PC</button>
   <div class="workspace-stage">
     <!-- Realistic Titanium Smartphone Hardware Mockup (so user sees exact mobile layout) -->
     <div class="smartphone-shell" id="smartphoneShell">
@@ -368,9 +372,10 @@
       </div>
     </div>
 
-    <!-- Side QA / Live Inspector Panel -->
+    <!-- Side QA / Live Inspector Panel (PC ONLY - NEVER SHOWN ON MOBILE) -->
     <aside class="dev-inspector" id="devInspector">
-      <div class="dev-title">BLOCK CLASSIC • LIVE PREVIEW</div>
+      <div class="dev-title">🛠️ BẢNG TEST TRÊN PC</div>
+      <div class="dev-pc-note">Chỉ dùng để test nhanh trên máy tính — <b>KHÔNG hiển thị</b> trên điện thoại thật!</div>
       <div class="dev-metrics">
         <div><span>FPS</span><strong id="devFps">60</strong></div>
         <div><span>MÀN HÌNH</span><strong id="devScreen">splash</strong></div>
@@ -393,8 +398,9 @@
         </div>
       </div>
       <div class="dev-section">
-        <div class="dev-label">Thử Giọng Nói Mỏ Hỗn</div>
+        <div class="dev-label">Thử Âm Thanh &amp; Giọng Mỏ Hỗn</div>
         <div class="dev-btn-grid">
+          <button id="devTestBoom">💥 Nổ gạch đùng đùng</button>
           <button id="devVoiceSingle">😏 Xóa 1 hàng</button>
           <button id="devVoiceCombo">😈 Combo gắt</button>
           <button id="devVoiceMega">🔥 Nổ tung trời</button>
