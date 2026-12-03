@@ -5,11 +5,11 @@
 // and sweeping 360° circumferential wave explosions launching hundreds of real 3D tumbling tiles!
 window.ModeHard3D = (function () {
   const COLS = 30;       // 15 visible columns across front half (matches Hard.mp4 14-15 tiles wide!)
-  const RINGS = 22;      // Deep tall tower with plenty of drop clearance
-  const RADIUS = 4.65;
+  const RINGS = 23;      // Deep tall slender tower with plenty of drop clearance
+  const RADIUS = 4.25;   // Sleek, slender silhouette that fits cleanly inside portrait phone margins
   const TILE_W = (2 * Math.PI * RADIUS / COLS) * 0.96;
-  const TILE_H = 0.78;   // 15 visible tall sleek rings matching Hard.mp4!
-  const TILE_D = 0.54;   // Authentic thick extruded 3D depth
+  const TILE_H = 0.88;   // Tall sleek portrait tiles matching Hard.mp4 proportions
+  const TILE_D = 0.50;   // Authentic thick extruded 3D depth
 
   // Rich glossy 3D gemstone/acrylic vibrant color palette (RGB 0..1)
   const COLORS = {
@@ -322,7 +322,7 @@ window.ModeHard3D = (function () {
       gl.enableVertexAttribArray(this.aUv);
       gl.vertexAttribPointer(this.aUv, 2, gl.FLOAT, false, stride, 6 * 4);
 
-      const proj = mat4Perspective(33 * Math.PI / 180, w / Math.max(1, h), 0.5, 140.0);
+      const proj = mat4Perspective(34 * Math.PI / 180, w / Math.max(1, h), 0.5, 160.0);
       const shakenEye = [eye[0] + shakeX, eye[1] + shakeY, eye[2]];
       const view = mat4LookAt(shakenEye, target, [0, 1, 0]);
       const vp = mat4Mul(proj, view);
@@ -621,9 +621,9 @@ window.ModeHard3D = (function () {
       const pw = Math.floor(cw * dpr);
       const ph = Math.floor(ch * dpr);
 
-      // Monumental Hard.mp4 Camera: 15 visible front columns x 15 tall rings cleanly framed with top drop space!
-      const eye = [0, 18.6, 23.6];
-      const target = [0, 8.0, 0];
+      // Slender Hard.mp4 Camera: entire 3D cylinder fits cleanly inside portrait margins (~82% width, zero edge clipping!)
+      const eye = [0, 20.5, 31.2];
+      const target = [0, 8.2, 0];
       const sx = this.shake > 0 ? (Math.random() - 0.5) * 0.45 * this.shake : 0;
       const sy = this.shake > 0 ? (Math.random() - 0.5) * 0.45 * this.shake : 0;
 
