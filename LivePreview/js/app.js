@@ -9,6 +9,7 @@
 
   const gameCanvas = document.getElementById("gameCanvas");
   const gameCtx = gameCanvas.getContext("2d");
+  const gameCanvas3D = document.getElementById("gameCanvas3D");
   const nextCanvas = document.getElementById("nextPieceCanvas");
   const nextCtx = nextCanvas.getContext("2d");
 
@@ -170,10 +171,13 @@
   }
 
   function resizeGameCanvas() {
-    const rect = gameCanvas.getBoundingClientRect();
+    const activeEl = (activeModeName === "hard") ? gameCanvas3D : gameCanvas;
+    const rect = activeEl.getBoundingClientRect();
     if (rect.width > 10 && rect.height > 10) {
-      gameCanvas.width = Math.floor(rect.width);
-      gameCanvas.height = Math.floor(rect.height);
+      if (activeModeName !== "hard") {
+        gameCanvas.width = Math.floor(rect.width);
+        gameCanvas.height = Math.floor(rect.height);
+      }
     }
   }
 
@@ -232,21 +236,27 @@
     const hardHint = document.getElementById("hardHint");
 
     if (mode === "classic") {
+      gameCanvas.classList.remove("hidden");
+      gameCanvas3D.classList.add("hidden");
       const diff = window.BlockState.data.settings.classicDifficulty;
       activeGame = new window.ModeClassic.ClassicGame(diff, callbacks);
       unitLabel.textContent = "HÀNG";
       hardHint.classList.add("hidden");
       document.getElementById("pauseModeLabel").textContent = `Classic (${["Easy", "Normal", "Hard"][diff]})`;
     } else if (mode === "normal") {
+      gameCanvas.classList.remove("hidden");
+      gameCanvas3D.classList.add("hidden");
       activeGame = new window.ModeNormal.NormalJewelGame(callbacks);
       unitLabel.textContent = "HÀNG";
       hardHint.classList.add("hidden");
       document.getElementById("pauseModeLabel").textContent = "Normal • Đá Quý Đa Tầng";
     } else {
+      gameCanvas.classList.add("hidden");
+      gameCanvas3D.classList.remove("hidden");
       activeGame = new window.ModeHard3D.Hard3DMahjongTower(callbacks);
       unitLabel.textContent = "VÒNG";
       hardHint.classList.remove("hidden");
-      document.getElementById("pauseModeLabel").textContent = "Hard • Tháp Trụ 3D Rực Rỡ";
+      document.getElementById("pauseModeLabel").textContent = "Hard • Tháp Trụ 3D WebGL";
     }
 
     document.getElementById("hudScore").textContent = "0";
@@ -339,6 +349,7 @@
   // Pointer drag to orbit 3D Tower smoothly
   let dragging = false, lastX = 0;
   gameCanvas.addEventListener("pointerdown", (e) => { dragging = true; lastX = e.clientX; });
+  gameCanvas3D.addEventListener("pointerdown", (e) => { dragging = true; lastX = e.clientX; });
   window.addEventListener("pointermove", (e) => {
     if (!dragging || currentScreen !== "gameplay" || paused) return;
     const dx = e.clientX - lastX;
@@ -435,9 +446,9 @@
     nTest.hardDrop();
     check(nTest.rowsCleared >= 1 && nTest.shards.length > 0, "Mode 2 Normal Jewel shatter & shards");
     const hTest = new window.ModeHard3D.Hard3DMahjongTower({});
-    for (let c = 0; c < 20; c++) hTest.occupied[0][c] = 1;
+    for (let c = 0; c < window.ModeHard3D.COLS; c++) hTest.occupied[0][c] = 1;
     hTest.hardDrop();
-    check(hTest.ringsDestroyed >= 1, "Mode 3 Hard 3D Vibrant Cylinder explosion");
+    check(hTest.ringsDestroyed >= 1, "Mode 3 Hard 3D WebGL Cylinder explosion");
     const line = window.BlockVoice.announceClear(2, 2);
     check(typeof line === "string" && line.length > 5, "Vietnamese Sassy Voice & Taunt Bubble");
     document.getElementById("qaLog").textContent = logs.join("\n");
@@ -463,7 +474,14 @@
 
     if (currentScreen === "gameplay" && activeGame) {
       if (!paused) activeGame.update(dt);
-      activeGame.render(gameCtx, gameCanvas.width, gameCanvas.height);
+      if (activeModeName === "hard" && activeGame.renderWebGL) {
+        const rect = gameCanvas3D.getBoundingClientRect();
+        if (rect.width > 10 && rect.height > 10) {
+          activeGame.renderWebGL(gameCanvas3D, rect.width, rect.height);
+        }
+      } else {
+        activeGame.render(gameCtx, gameCanvas.width, gameCanvas.height);
+      }
       if (activeGame.renderNext) activeGame.renderNext(nextCtx, nextCanvas.width, nextCanvas.height);
     }
 

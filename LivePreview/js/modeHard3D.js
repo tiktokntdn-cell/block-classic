@@ -1,25 +1,25 @@
-// Mode 3: HARD 3D (Vibrant 3D Colorful Cylinder Tower) — TRUE 3D Polygon Mesh Projection!
-// Every block is a real 3D curved extruded glossy prism with 8 projected 3D vertices:
-// - Vibrant popping 3D gemstone/neon colors with rich specular highlights & beveled 3D depth
-// - True curved 360° hollow circular cylinder resting on a glowing studio pedestal
-// - Visible shaded hollow interior wall + stepped spiral notches
-// - Smooth orbital mouse/touch drag rotation & explosive 3D tumbling cube debris on ring clear!
+// Mode 3: HARD 3D — TRUE HARDWARE-ACCELERATED GPU WebGL 3D ENGINE!
+// Faithful monumental hollow 3D cylinder framing from Hard.mp4 (30 tall beveled tiles/ring x 20 rings,
+// filling ~90% width, looking down into the deep shaded hollow core), upgraded with vibrant glossy 3D
+// sculpted beveled blocks, per-pixel GLSL studio lighting + Fresnel rim light + hollow interior AO,
+// and sweeping 360° circumferential wave explosions launching hundreds of real 3D tumbling tiles!
 window.ModeHard3D = (function () {
-  const COLS = 20;
-  const RINGS = 15;
-  const RADIUS = 3.5;
-  const INNER_RADIUS = 2.88;
-  const TILE_H = 0.56;
+  const COLS = 32;
+  const RINGS = 20;
+  const RADIUS = 4.65;
+  const TILE_W = (2 * Math.PI * RADIUS / COLS) * 0.96;
+  const TILE_H = 0.82;   // Tall sleek 3D proportions matching Hard.mp4!
+  const TILE_D = 0.54;   // Authentic thick extruded 3D depth
 
-  // Popping, rich AAA 3D vibrant block palette (front, top-highlight, side-shade, inner-dark, glow)
-  const PALETTE = {
-    1: { front: [46, 204, 255],  top: [148, 236, 255], side: [14, 128, 198],  inner: [16, 78, 124],  glow: "#38bdf8" }, // Neon Cyan
-    2: { front: [255, 118, 42],  top: [255, 192, 120], side: [198, 68, 16],   inner: [122, 42, 12],  glow: "#fb923c" }, // Blaze Orange
-    3: { front: [255, 212, 38],  top: [255, 244, 148], side: [196, 144, 12],  inner: [124, 88, 10],  glow: "#facc15" }, // Solar Gold
-    4: { front: [44, 232, 134],  top: [148, 255, 196], side: [16, 152, 82],   inner: [14, 92, 52],   glow: "#34d399" }, // Emerald Mint
-    5: { front: [182, 92, 255],  top: [228, 178, 255], side: [118, 42, 198],  inner: [74, 28, 126],  glow: "#c084fc" }, // Electric Violet
-    6: { front: [255, 68, 148],  top: [255, 166, 206], side: [192, 28, 96],   inner: [120, 20, 62],  glow: "#f472b6" }, // Hot Magenta
-    7: { front: [255, 72, 72],   top: [255, 168, 168], side: [188, 26, 36],   inner: [118, 18, 24],  glow: "#fb7185" }  // Ruby Red
+  // Rich glossy 3D gemstone/acrylic vibrant color palette (RGB 0..1)
+  const COLORS = {
+    1: [0.10, 0.78, 1.00],  // Sapphire Cyan
+    2: [1.00, 0.44, 0.12],  // Vivid Tangerine
+    3: [1.00, 0.80, 0.10],  // Radiant Gold
+    4: [0.12, 0.88, 0.48],  // Emerald Jade
+    5: [0.68, 0.30, 1.00],  // Royal Amethyst
+    6: [1.00, 0.22, 0.56],  // Hot Ruby Pink
+    7: [0.98, 0.24, 0.24]   // Crimson Scarlet
   };
 
   function wrapCol(c) {
@@ -27,9 +27,322 @@ window.ModeHard3D = (function () {
     return m < 0 ? m + COLS : m;
   }
 
-  function shadeRGB(rgb, factor) {
-    return `rgb(${Math.min(255, Math.max(0, Math.round(rgb[0] * factor)))},${Math.min(255, Math.max(0, Math.round(rgb[1] * factor)))},${Math.min(255, Math.max(0, Math.round(rgb[2] * factor)))})`;
+  // ---- Minimal Fast 4x4 Matrix Math ----
+  function mat4Perspective(fovRad, aspect, near, far) {
+    const f = 1.0 / Math.tan(fovRad * 0.5);
+    const nf = 1.0 / (near - far);
+    return new Float32Array([
+      f / aspect, 0, 0, 0,
+      0, f, 0, 0,
+      0, 0, (far + near) * nf, -1,
+      0, 0, 2 * far * near * nf, 0
+    ]);
   }
+
+  function mat4LookAt(eye, center, up) {
+    let zx = eye[0] - center[0], zy = eye[1] - center[1], zz = eye[2] - center[2];
+    let len = Math.hypot(zx, zy, zz);
+    zx /= len; zy /= len; zz /= len;
+
+    let xx = up[1] * zz - up[2] * zy;
+    let xy = up[2] * zx - up[0] * zz;
+    let xz = up[0] * zy - up[1] * zx;
+    len = Math.hypot(xx, xy, xz);
+    xx /= len; xy /= len; xz /= len;
+
+    const yx = zy * xz - zz * xy;
+    const yy = zz * xx - zx * xz;
+    const yz = zx * xy - zy * xx;
+
+    return new Float32Array([
+      xx, yx, zx, 0,
+      xy, yy, zy, 0,
+      xz, yz, zz, 0,
+      -(xx * eye[0] + xy * eye[1] + xz * eye[2]),
+      -(yx * eye[0] + yy * eye[1] + yz * eye[2]),
+      -(zx * eye[0] + zy * eye[1] + zz * eye[2]),
+      1
+    ]);
+  }
+
+  function mat4Mul(a, b) {
+    const out = new Float32Array(16);
+    for (let i = 0; i < 4; i++) {
+      const bi0 = b[i * 4], bi1 = b[i * 4 + 1], bi2 = b[i * 4 + 2], bi3 = b[i * 4 + 3];
+      out[i * 4]     = a[0] * bi0 + a[4] * bi1 + a[8]  * bi2 + a[12] * bi3;
+      out[i * 4 + 1] = a[1] * bi0 + a[5] * bi1 + a[9]  * bi2 + a[13] * bi3;
+      out[i * 4 + 2] = a[2] * bi0 + a[6] * bi1 + a[10] * bi2 + a[14] * bi3;
+      out[i * 4 + 3] = a[3] * bi0 + a[7] * bi1 + a[11] * bi2 + a[15] * bi3;
+    }
+    return out;
+  }
+
+  function buildModelMatrix(px, py, pz, yaw, pitch, roll, sx, sy, sz) {
+    const cy = Math.cos(yaw), syw = Math.sin(yaw);
+    const cp = Math.cos(pitch), sp = Math.sin(pitch);
+    const cr = Math.cos(roll), sr = Math.sin(roll);
+
+    // R = Ry(yaw) * Rx(pitch) * Rz(roll) * Scale(sx, sy, sz)
+    const m00 = (cy * cr + syw * sp * sr) * sx;
+    const m01 = (cp * sr) * sx;
+    const m02 = (-syw * cr + cy * sp * sr) * sx;
+
+    const m10 = (-cy * sr + syw * sp * cr) * sy;
+    const m11 = (cp * cr) * sy;
+    const m12 = (syw * sr + cy * sp * cr) * sy;
+
+    const m20 = (syw * cp) * sz;
+    const m21 = (-sp) * sz;
+    const m22 = (cy * cp) * sz;
+
+    return new Float32Array([
+      m00, m01, m02, 0,
+      m10, m11, m12, 0,
+      m20, m21, m22, 0,
+      px,  py,  pz,  1
+    ]);
+  }
+
+  // ---- Unit Beveled 3D Box Geometry (24 vertices, per-face normals + UVs for per-pixel GLSL bevel shading) ----
+  function createBoxGeometry() {
+    // Each face: 4 vertices (pos3, norm3, uv2) + 6 indices
+    const faces = [
+      // Front (+Z)
+      { n: [0, 0, 1],  v: [[-0.5,-0.5, 0.5, 0,0], [ 0.5,-0.5, 0.5, 1,0], [ 0.5, 0.5, 0.5, 1,1], [-0.5, 0.5, 0.5, 0,1]] },
+      // Back (-Z) — inner cylinder wall
+      { n: [0, 0,-1],  v: [[ 0.5,-0.5,-0.5, 0,0], [-0.5,-0.5,-0.5, 1,0], [-0.5, 0.5,-0.5, 1,1], [ 0.5, 0.5,-0.5, 0,1]] },
+      // Top (+Y)
+      { n: [0, 1, 0],  v: [[-0.5, 0.5, 0.5, 0,0], [ 0.5, 0.5, 0.5, 1,0], [ 0.5, 0.5,-0.5, 1,1], [-0.5, 0.5,-0.5, 0,1]] },
+      // Bottom (-Y)
+      { n: [0,-1, 0],  v: [[-0.5,-0.5,-0.5, 0,0], [ 0.5,-0.5,-0.5, 1,0], [ 0.5,-0.5, 0.5, 1,1], [-0.5,-0.5, 0.5, 0,1]] },
+      // Right (+X)
+      { n: [1, 0, 0],  v: [[ 0.5,-0.5, 0.5, 0,0], [ 0.5,-0.5,-0.5, 1,0], [ 0.5, 0.5,-0.5, 1,1], [ 0.5, 0.5, 0.5, 0,1]] },
+      // Left (-X)
+      { n: [-1,0, 0],  v: [[-0.5,-0.5,-0.5, 0,0], [-0.5,-0.5, 0.5, 1,0], [-0.5, 0.5, 0.5, 1,1], [-0.5, 0.5,-0.5, 0,1]] }
+    ];
+
+    const verts = [];
+    const indices = [];
+    let base = 0;
+    for (const f of faces) {
+      for (const p of f.v) {
+        verts.push(p[0], p[1], p[2], f.n[0], f.n[1], f.n[2], p[3], p[4]);
+      }
+      indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+      base += 4;
+    }
+    return {
+      vertices: new Float32Array(verts),
+      indices: new Uint16Array(indices)
+    };
+  }
+
+  // ---- Per-Pixel Sculpted Glossy 3D Beveled Shader (Blender/Unity URP Studio Look!) ----
+  const VERT_SRC = `
+    attribute vec3 aPos;
+    attribute vec3 aNorm;
+    attribute vec2 aUv;
+
+    uniform mat4 uViewProj;
+    uniform mat4 uModel;
+
+    varying vec3 vWorldPos;
+    varying vec3 vWorldNorm;
+    varying vec2 vUv;
+    varying vec3 vLocalNorm;
+
+    void main() {
+      vec4 wp = uModel * vec4(aPos, 1.0);
+      vWorldPos = wp.xyz;
+      vWorldNorm = normalize(mat3(uModel) * aNorm);
+      vLocalNorm = aNorm;
+      vUv = aUv;
+      gl_Position = uViewProj * wp;
+    }
+  `;
+
+  const FRAG_SRC = `
+    precision mediump float;
+
+    varying vec3 vWorldPos;
+    varying vec3 vWorldNorm;
+    varying vec2 vUv;
+    varying vec3 vLocalNorm;
+
+    uniform vec3 uColor;
+    uniform vec3 uCamPos;
+    uniform float uAlpha;
+    uniform float uEmissive;
+    uniform float uAOHeight;
+
+    void main() {
+      // Sculpted rounded 3D bevel normal perturbation from face UV edges!
+      vec2 edge = (vUv - 0.5) * 2.0; // -1..1
+      float bx = smoothstep(0.68, 1.0, abs(edge.x)) * sign(edge.x);
+      float by = smoothstep(0.68, 1.0, abs(edge.y)) * sign(edge.y);
+
+      vec3 N = normalize(vWorldNorm);
+      vec3 upRef = abs(N.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0);
+      vec3 T = normalize(cross(upRef, N));
+      vec3 B = normalize(cross(N, T));
+
+      // Bend normal smoothly along all 4 edges -> realistic rounded glossy 3D beveled tile!
+      N = normalize(N + T * bx * 0.42 + B * by * 0.42);
+
+      // Subtle darker crease groove right at the tile seam
+      float seamDist = max(abs(edge.x), abs(edge.y));
+      float seamAO = 1.0 - smoothstep(0.88, 1.0, seamDist) * 0.36;
+
+      // Deep hollow cylinder ambient occlusion (inside wall darker toward bottom)
+      float isInnerWall = step(vLocalNorm.z, -0.5);
+      float hollowAO = mix(1.0, 0.32 + 0.42 * clamp(uAOHeight, 0.0, 1.0), isInnerWall);
+
+      vec3 V = normalize(uCamPos - vWorldPos);
+
+      // 3-Point Studio Lighting (Key + Cool Rim + Warm Fill)
+      vec3 L1 = normalize(vec3(0.55, 0.82, 0.72));
+      vec3 L2 = normalize(vec3(-0.75, 0.35, 0.45));
+      vec3 L3 = normalize(vec3(0.0, 0.95, -0.35));
+
+      float diff1 = max(dot(N, L1), 0.0);
+      float diff2 = max(dot(N, L2), 0.0);
+      float diff3 = max(dot(N, L3), 0.0);
+
+      // Glossy Blinn-Phong specular highlight on sculpted bevels
+      vec3 H1 = normalize(L1 + V);
+      float spec1 = pow(max(dot(N, H1), 0.0), 42.0) * 0.85;
+      vec3 H2 = normalize(L2 + V);
+      float spec2 = pow(max(dot(N, H2), 0.0), 28.0) * 0.35;
+
+      // Fresnel glossy acrylic rim sheen
+      float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.2) * 0.42;
+
+      // Subtle glossy top-center gem facet highlight on front faces
+      float innerFacet = (1.0 - smoothstep(0.0, 0.72, length(edge - vec2(-0.18, 0.22)))) * 0.16 * step(0.5, vLocalNorm.z);
+
+      vec3 ambient = uColor * 0.32;
+      vec3 diffuse = uColor * (diff1 * 0.82 + diff2 * 0.28 + diff3 * 0.18);
+      vec3 specular = vec3(1.0, 0.99, 0.96) * spec1 + vec3(0.65, 0.88, 1.0) * spec2;
+      vec3 rimCol = mix(uColor, vec3(1.0), 0.55) * fresnel;
+
+      vec3 col = (ambient + diffuse + innerFacet) * seamAO * hollowAO + specular * hollowAO + rimCol * hollowAO;
+      col += uColor * uEmissive;
+
+      // Subtle studio contrast & rich color saturation
+      col = pow(clamp(col, 0.0, 1.0), vec3(0.94));
+      gl_FragColor = vec4(col, uAlpha);
+    }
+  `;
+
+  function compileShader(gl, type, src) {
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+      console.error("WebGL Shader Error:", gl.getShaderInfoLog(sh));
+      return null;
+    }
+    return sh;
+  }
+
+  class WebGLRenderer {
+    constructor(canvas) {
+      this.canvas = canvas;
+      this.gl = canvas.getContext("webgl", { antialias: true, alpha: false, powerPreference: "high-performance" })
+             || canvas.getContext("experimental-webgl", { antialias: true, alpha: false });
+      this.ready = false;
+      if (!this.gl) return;
+
+      const gl = this.gl;
+      const vs = compileShader(gl, gl.VERTEX_SHADER, VERT_SRC);
+      const fs = compileShader(gl, gl.FRAGMENT_SHADER, FRAG_SRC);
+      if (!vs || !fs) return;
+
+      const prog = gl.createProgram();
+      gl.attachShader(prog, vs);
+      gl.attachShader(prog, fs);
+      gl.linkProgram(prog);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return;
+
+      this.prog = prog;
+      this.aPos = gl.getAttribLocation(prog, "aPos");
+      this.aNorm = gl.getAttribLocation(prog, "aNorm");
+      this.aUv = gl.getAttribLocation(prog, "aUv");
+
+      this.uViewProj = gl.getUniformLocation(prog, "uViewProj");
+      this.uModel = gl.getUniformLocation(prog, "uModel");
+      this.uColor = gl.getUniformLocation(prog, "uColor");
+      this.uCamPos = gl.getUniformLocation(prog, "uCamPos");
+      this.uAlpha = gl.getUniformLocation(prog, "uAlpha");
+      this.uEmissive = gl.getUniformLocation(prog, "uEmissive");
+      this.uAOHeight = gl.getUniformLocation(prog, "uAOHeight");
+
+      const geo = createBoxGeometry();
+      this.indexCount = geo.indices.length;
+
+      this.vbo = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
+      gl.bufferData(gl.ARRAY_BUFFER, geo.vertices, gl.STATIC_DRAW);
+
+      this.ibo = gl.createBuffer();
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.ibo);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, geo.indices, gl.STATIC_DRAW);
+
+      gl.enable(gl.DEPTH_TEST);
+      gl.depthFunc(gl.LEQUAL);
+      gl.enable(gl.CULL_FACE);
+      gl.cullFace(gl.BACK);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+      this.ready = true;
+    }
+
+    beginFrame(w, h, eye, target, shakeX, shakeY) {
+      if (!this.ready) return;
+      const gl = this.gl;
+      if (this.canvas.width !== w || this.canvas.height !== h) {
+        this.canvas.width = w;
+        this.canvas.height = h;
+      }
+      gl.viewport(0, 0, w, h);
+      // Rich deep dark studio backdrop matching Hard.mp4's dramatic contrast
+      gl.clearColor(0.024, 0.032, 0.065, 1.0);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+      gl.useProgram(this.prog);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.ibo);
+
+      const stride = 8 * 4;
+      gl.enableVertexAttribArray(this.aPos);
+      gl.vertexAttribPointer(this.aPos, 3, gl.FLOAT, false, stride, 0);
+      gl.enableVertexAttribArray(this.aNorm);
+      gl.vertexAttribPointer(this.aNorm, 3, gl.FLOAT, false, stride, 3 * 4);
+      gl.enableVertexAttribArray(this.aUv);
+      gl.vertexAttribPointer(this.aUv, 2, gl.FLOAT, false, stride, 6 * 4);
+
+      const proj = mat4Perspective(33 * Math.PI / 180, w / Math.max(1, h), 0.5, 140.0);
+      const shakenEye = [eye[0] + shakeX, eye[1] + shakeY, eye[2]];
+      const view = mat4LookAt(shakenEye, target, [0, 1, 0]);
+      const vp = mat4Mul(proj, view);
+
+      gl.uniformMatrix4fv(this.uViewProj, false, vp);
+      gl.uniform3f(this.uCamPos, shakenEye[0], shakenEye[1], shakenEye[2]);
+    }
+
+    drawBox(modelMat, rgb, alpha, emissive, aoHeight) {
+      const gl = this.gl;
+      gl.uniformMatrix4fv(this.uModel, false, modelMat);
+      gl.uniform3f(this.uColor, rgb[0], rgb[1], rgb[2]);
+      gl.uniform1f(this.uAlpha, alpha);
+      gl.uniform1f(this.uEmissive, emissive);
+      gl.uniform1f(this.uAOHeight, aoHeight);
+      gl.drawElements(gl.TRIANGLES, this.indexCount, gl.UNSIGNED_SHORT, 0);
+    }
+  }
+
+  let sharedGL = null;
 
   class Hard3DMahjongTower {
     constructor(callbacks) {
@@ -42,12 +355,11 @@ window.ModeHard3D = (function () {
 
       this.towerYaw = 0;
       this.targetYaw = 0;
-      this.camPitch = 0.36;
       this.shake = 0;
 
+      // Sweeping 360° wave explosion queue + real 3D rigid-body debris
       this.debris = [];
-      this.sparks = [];
-      this.shockwaves = [];
+      this.pendingWaves = [];
       this.fallTimer = 0;
 
       this.buildSteppedTower();
@@ -56,12 +368,14 @@ window.ModeHard3D = (function () {
       this.spawnNext();
     }
 
+    // Sculpt the iconic massive stepped spiral hollow cylinder centered DEAD-FRONT matching Hard.mp4!
     buildSteppedTower() {
-      const initRings = 9;
+      const initRings = 14;
       for (let r = 0; r < initRings; r++) {
-        const notchStart = wrapCol(Math.floor(r / 2) - 1);
-        const notchW = r < 3 ? 2 : (r < 6 ? 3 : 4);
-        // Vibrant multi-color banded rings with subtle color variation
+        // Symmetrical V-stepped spiral staircase gap right in the center front (just like Hard.mp4 00:00!)
+        const notchW = r < 4 ? 2 : (r < 7 ? 3 : (r < 10 ? 5 : (r < 12 ? 7 : 9)));
+        const shift = Math.floor((r - 5) * 0.35);
+        const notchStart = wrapCol(-Math.floor(notchW / 2) + shift);
         const ringColor = 1 + (Math.floor(r / 2) % 7);
         for (let c = 0; c < COLS; c++) {
           let gap = false;
@@ -69,7 +383,7 @@ window.ModeHard3D = (function () {
             if (c === wrapCol(notchStart + n)) { gap = true; break; }
           }
           if (!gap) {
-            this.occupied[r][c] = ((c + r) % 5 === 0) ? (1 + ((ringColor) % 7)) : ringColor;
+            this.occupied[r][c] = ringColor;
           }
         }
       }
@@ -128,7 +442,7 @@ window.ModeHard3D = (function () {
 
     orbitDrag(deltaRadians) {
       this.targetYaw += deltaRadians;
-      this.towerYaw += deltaRadians * 0.65;
+      this.towerYaw += deltaRadians * 0.72;
     }
 
     rotate() {
@@ -158,44 +472,42 @@ window.ModeHard3D = (function () {
       this.lockAndDetonate();
     }
 
-    spawnRingDebris(ringIdx, colorsSnapshot) {
-      const y = ringIdx * TILE_H + TILE_H * 0.5;
-      this.shockwaves.push({ y, radius: RADIUS, alpha: 1.0, color: "#fde047" });
+    // Launches a sweeping 360° wave of flying 3D rigid-body tiles (just like Hard.mp4 00:01-00:05!)
+    queueRingWaveExplosion(ringIdx, colorsSnapshot, delaySec) {
+      this.pendingWaves.push({
+        ringIdx,
+        colors: colorsSnapshot,
+        delay: delaySec,
+        colProgress: 0
+      });
+    }
 
-      for (let c = 0; c < COLS; c++) {
-        const ang = (c / COLS) * Math.PI * 2 + this.towerYaw;
-        const nx = Math.sin(ang);
-        const nz = Math.cos(ang);
-        const colId = colorsSnapshot[c] || 1;
-        const radialSpd = 4.6 + Math.random() * 4.8;
+    spawnSingleTileDebris(col, ringIdx, colorId) {
+      const ang = (col / COLS) * Math.PI * 2 + this.towerYaw;
+      const nx = Math.sin(ang);
+      const nz = Math.cos(ang);
+      const y = ringIdx * TILE_H;
+      // Spawn main shattered block + 2 energetic 3D mini chunks for huge satisfying debris shower!
+      for (let k = 0; k < 2; k++) {
+        const spd = (k === 0 ? 5.2 : 7.5) + Math.random() * 4.2;
+        const scale = k === 0 ? 0.92 : 0.56;
         this.debris.push({
-          x: nx * RADIUS,
-          y: y,
-          z: nz * RADIUS,
-          vx: nx * radialSpd + (Math.random() - 0.5) * 2.0,
-          vy: 2.2 + Math.random() * 3.8,
-          vz: nz * radialSpd + (Math.random() - 0.5) * 2.0,
-          rotX: Math.random() * 6,
-          rotY: ang,
-          vRotX: (Math.random() - 0.5) * 11,
-          vRotY: (Math.random() - 0.5) * 11,
-          colorId: colId,
-          size: 0.36 + Math.random() * 0.14,
-          life: 2.0 + Math.random() * 0.7
+          x: nx * (RADIUS + 0.15),
+          y: y + (Math.random() - 0.5) * 0.25,
+          z: nz * (RADIUS + 0.15),
+          vx: nx * spd + (Math.random() - 0.5) * 2.4,
+          vy: (k === 0 ? 2.4 : 4.2) + Math.random() * 3.0,
+          vz: nz * spd + (Math.random() - 0.5) * 2.4,
+          yaw: ang,
+          pitch: Math.random() * 3.14,
+          roll: Math.random() * 3.14,
+          vyaw: (Math.random() - 0.5) * 11,
+          vpitch: (Math.random() - 0.5) * 13,
+          vroll: (Math.random() - 0.5) * 12,
+          colorId: colorId || 1,
+          scale,
+          life: 2.3 + Math.random() * 0.7
         });
-
-        // Glowing neon sparks
-        const pal = PALETTE[colId] || PALETTE[1];
-        for (let s = 0; s < 3; s++) {
-          this.sparks.push({
-            x: nx * (RADIUS + 0.2), y: y, z: nz * (RADIUS + 0.2),
-            vx: nx * (6 + Math.random() * 6) + (Math.random() - 0.5) * 3,
-            vy: 1.5 + Math.random() * 5,
-            vz: nz * (6 + Math.random() * 6) + (Math.random() - 0.5) * 3,
-            color: pal.glow,
-            life: 0.65 + Math.random() * 0.4
-          });
-        }
       }
     }
 
@@ -213,27 +525,24 @@ window.ModeHard3D = (function () {
 
       if (fullRings.length > 0) {
         fullRings.reverse();
-        this.shake = Math.min(1.0, 0.45 * fullRings.length);
+        this.shake = Math.min(1.0, 0.52 * fullRings.length);
 
-        const snapshots = fullRings.map(r => this.occupied[r].slice());
         fullRings.forEach((ringIdx, order) => {
-          setTimeout(() => {
-            this.spawnRingDebris(ringIdx, snapshots[order]);
-            if (window.BlockAudio) window.BlockAudio.playBreak(order + 1);
-          }, order * 120);
+          this.queueRingWaveExplosion(ringIdx, this.occupied[ringIdx].slice(), order * 0.14);
+          setTimeout(() => { if (window.BlockAudio) window.BlockAudio.playBreak(order + 1); }, order * 140);
         });
 
         const kept = this.occupied.filter((_, idx) => !fullRings.includes(idx));
         while (kept.length < RINGS) kept.push(Array(COLS).fill(0));
         this.occupied = kept;
 
-        // Replenish vibrant base rings so 3D tower stays majestic
+        // Keep tower tall & monumental
         let topOcc = -1;
         for (let r = RINGS - 1; r >= 0; r--) {
           if (this.occupied[r].some(v => v !== 0)) { topOcc = r; break; }
         }
-        if (topOcc < 5) {
-          for (let add = 0; add < 2; add++) {
+        if (topOcc < 9) {
+          for (let add = 0; add < 3; add++) {
             this.occupied.pop();
             const notch = Math.floor(Math.random() * COLS);
             const colId = 1 + Math.floor(Math.random() * 7);
@@ -261,373 +570,137 @@ window.ModeHard3D = (function () {
 
     update(dt) {
       this.towerYaw += (this.targetYaw - this.towerYaw) * Math.min(1, dt * 11);
-      if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 2.8);
+      if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 2.6);
 
+      // Process sweeping 360° wave explosions
+      for (const w of this.pendingWaves) {
+        if (w.delay > 0) { w.delay -= dt; continue; }
+        const stepCols = Math.ceil(COLS * dt * 4.5);
+        for (let s = 0; s < stepCols && w.colProgress < COLS; s++) {
+          this.spawnSingleTileDebris(w.colProgress, w.ringIdx, w.colors[w.colProgress]);
+          w.colProgress++;
+        }
+      }
+      this.pendingWaves = this.pendingWaves.filter(w => w.colProgress < COLS);
+
+      // Update 3D rigid-body debris with gravity & bounce
       for (const d of this.debris) {
         d.x += d.vx * dt;
         d.y += d.vy * dt;
         d.z += d.vz * dt;
-        d.vy -= 15.5 * dt;
-        if (d.y < 0.05) {
-          d.y = 0.05;
+        d.vy -= 17.5 * dt;
+        if (d.y < -1.5) {
+          d.y = -1.5;
           d.vy = Math.abs(d.vy) * 0.42;
-          d.vx *= 0.84;
-          d.vz *= 0.84;
+          d.vx *= 0.85;
+          d.vz *= 0.85;
         }
-        d.rotX += d.vRotX * dt;
-        d.rotY += d.vRotY * dt;
+        d.yaw += d.vyaw * dt;
+        d.pitch += d.vpitch * dt;
+        d.roll += d.vroll * dt;
         d.life -= dt;
       }
       this.debris = this.debris.filter(d => d.life > 0);
 
-      for (const s of this.sparks) {
-        s.x += s.vx * dt;
-        s.y += s.vy * dt;
-        s.z += s.vz * dt;
-        s.vy -= 12 * dt;
-        s.life -= dt;
-      }
-      this.sparks = this.sparks.filter(s => s.life > 0);
-
-      for (const sw of this.shockwaves) {
-        sw.radius += 10 * dt;
-        sw.alpha -= 2.3 * dt;
-      }
-      this.shockwaves = this.shockwaves.filter(s => s.alpha > 0);
-
       if (this.gameOver) return;
       this.fallTimer += dt;
-      const interval = Math.max(0.28, 0.92 - (this.level - 1) * 0.06);
+      const interval = Math.max(0.28, 0.95 - (this.level - 1) * 0.06);
       if (this.fallTimer >= interval) {
         this.fallTimer = 0;
         if (!this.move(0, -1)) this.lockAndDetonate();
       }
     }
 
-    // 3D Perspective Camera Projection
-    project(x, y, z, cw, ch) {
-      const camDist = 12.6;
-      const camY = 4.65;
-      const relY = y - camY;
-      const cp = Math.cos(this.camPitch), sp = Math.sin(this.camPitch);
-      const ry = relY * cp + z * sp;
-      const rz = -relY * sp + z * cp - camDist;
-      const depth = -rz;
-      if (depth < 0.8) return null;
-      const fov = Math.min(cw, ch) * 1.18;
-      const scale = fov / depth;
-      const shakeX = this.shake > 0 ? (Math.random() - 0.5) * 12 * this.shake : 0;
-      const shakeY = this.shake > 0 ? (Math.random() - 0.5) * 12 * this.shake : 0;
-      return {
-        x: cw * 0.5 + x * scale + shakeX,
-        y: ch * 0.47 - ry * scale + shakeY,
-        depth,
-        scale
-      };
-    }
-
-    // Push a true 3D curved cylindrical voxel prism (8 real 3D vertices -> up to 5 visible shaded 3D quads!)
-    pushCurvedBlockFaces(faces, col, ring, colorId, isActive, isGhost, cw, ch) {
-      const pal = PALETTE[colorId] || PALETTE[1];
-      const step = (Math.PI * 2) / COLS;
-      const padA = 0.018;
-      const padY = 0.032;
-
-      const a0 = col * step + this.towerYaw + padA;
-      const a1 = (col + 1) * step + this.towerYaw - padA;
-      const aMid = (a0 + a1) * 0.5;
-      const y0 = ring * TILE_H + padY;
-      const y1 = (ring + 1) * TILE_H - padY;
-
-      const rOut = isActive ? RADIUS + 0.14 : RADIUS;
-      const rIn = INNER_RADIUS;
-
-      const c0 = Math.cos(a0), s0 = Math.sin(a0);
-      const c1 = Math.cos(a1), s1 = Math.sin(a1);
-
-      // 8 real 3D corners of the curved prism
-      const ob0 = this.project(s0 * rOut, y0, c0 * rOut, cw, ch); // outer bottom left
-      const ob1 = this.project(s1 * rOut, y0, c1 * rOut, cw, ch); // outer bottom right
-      const ot0 = this.project(s0 * rOut, y1, c0 * rOut, cw, ch); // outer top left
-      const ot1 = this.project(s1 * rOut, y1, c1 * rOut, cw, ch); // outer top right
-      const ib0 = this.project(s0 * rIn,  y0, c0 * rIn,  cw, ch); // inner bottom left
-      const ib1 = this.project(s1 * rIn,  y0, c1 * rIn,  cw, ch); // inner bottom right
-      const it0 = this.project(s0 * rIn,  y1, c0 * rIn,  cw, ch); // inner top left
-      const it1 = this.project(s1 * rIn,  y1, c1 * rIn,  cw, ch); // inner top right
-
-      if (!ob0 || !ob1 || !ot0 || !ot1 || !ib0 || !ib1 || !it0 || !it1) return;
-
-      const cosMid = Math.cos(aMid);
-      const sinMid = Math.sin(aMid);
-      const alpha = isGhost ? 0.28 : 1.0;
-
-      // Studio 3-point lighting factor
-      const keyLight = 0.58 + 0.48 * Math.max(0, cosMid * 0.78 + sinMid * 0.52);
-
-      // 1. Top Beveled 3D Cap (Always visible from our elevated 3/4 camera!)
-      const topDepth = (ot0.depth + ot1.depth + it0.depth + it1.depth) * 0.25;
-      faces.push({
-        pts: [ot0, ot1, it1, it0],
-        depth: topDepth - 0.01,
-        fill: shadeRGB(pal.top, 0.78 + 0.26 * keyLight),
-        stroke: isActive ? "#ffffff" : "rgba(255,255,255,0.28)",
-        alpha,
-        glow: isActive ? pal.glow : null,
-        glossy: true
-      });
-
-      // 2. Left & Right Extruded 3D Side Faces (gives deep solid 3D block thickness!)
-      if (sinMid > 0.12) {
-        // Left radial wall faces camera
-        const lDepth = (ob0.depth + ot0.depth + it0.depth + ib0.depth) * 0.25;
-        faces.push({
-          pts: [ob0, ot0, it0, ib0],
-          depth: lDepth,
-          fill: shadeRGB(pal.side, 0.72 + 0.35 * sinMid),
-          stroke: "rgba(0,0,0,0.32)",
-          alpha,
-          glossy: false
-        });
+    renderWebGL(canvas3D, cw, ch) {
+      if (!sharedGL || sharedGL.canvas !== canvas3D) {
+        sharedGL = new WebGLRenderer(canvas3D);
       }
-      if (sinMid < -0.12) {
-        // Right radial wall faces camera
-        const rDepth = (ob1.depth + ot1.depth + it1.depth + ib1.depth) * 0.25;
-        faces.push({
-          pts: [ob1, ot1, it1, ib1],
-          depth: rDepth,
-          fill: shadeRGB(pal.side, 0.65 + 0.35 * (-sinMid)),
-          stroke: "rgba(0,0,0,0.32)",
-          alpha,
-          glossy: false
-        });
-      }
+      if (!sharedGL.ready) return;
 
-      // 3. Outer Front Glossy Face OR Inner Shaded Hollow Wall
-      if (cosMid > -0.14) {
-        const fDepth = (ob0.depth + ob1.depth + ot1.depth + ot0.depth) * 0.25;
-        faces.push({
-          pts: [ob0, ob1, ot1, ot0],
-          depth: fDepth - 0.02,
-          fill: shadeRGB(pal.front, keyLight),
-          hiColor: shadeRGB(pal.top, Math.min(1.2, keyLight + 0.18)),
-          stroke: isActive ? "#ffffff" : "rgba(255,255,255,0.22)",
-          alpha,
-          glow: isActive ? pal.glow : null,
-          bevelFront: !isGhost
-        });
-      } else {
-        // Inside of hollow cylinder visible through the open top and stepped notch
-        const iDepth = (ib0.depth + ib1.depth + it1.depth + it0.depth) * 0.25;
-        faces.push({
-          pts: [ib0, ib1, it1, it0],
-          depth: iDepth,
-          fill: shadeRGB(pal.inner, 0.65 + 0.3 * Math.abs(cosMid)),
-          stroke: "rgba(0,0,0,0.45)",
-          alpha,
-          glossy: false
-        });
-      }
-    }
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const pw = Math.floor(cw * dpr);
+      const ph = Math.floor(ch * dpr);
 
-    // Push a tumbling 3D rigid-body cube debris
-    pushDebrisCube(faces, d, cw, ch) {
-      const p = this.project(d.x, d.y, d.z, cw, ch);
-      if (!p) return;
-      const pal = PALETTE[d.colorId] || PALETTE[1];
-      const sz = d.size * p.scale;
-      faces.push({
-        isCubeDebris: true,
-        cx: p.x, cy: p.y, sz,
-        rot: d.rotX,
-        depth: p.depth,
-        front: shadeRGB(pal.front, 1.05),
-        top: shadeRGB(pal.top, 1.1),
-        side: shadeRGB(pal.side, 0.9),
-        glow: pal.glow,
-        alpha: Math.min(1, d.life)
-      });
-    }
+      // Monumental Hard.mp4 Camera: full 360° cylinder cleanly framed left-to-right with headroom for falling 3D cluster!
+      const eye = [0, 17.8, 22.8];
+      const target = [0, 7.6, 0];
+      const sx = this.shake > 0 ? (Math.random() - 0.5) * 0.45 * this.shake : 0;
+      const sy = this.shake > 0 ? (Math.random() - 0.5) * 0.45 * this.shake : 0;
 
-    drawStudioPedestal(ctx, cw, ch) {
-      const baseP = this.project(0, -0.05, 0, cw, ch);
-      if (!baseP) return;
-      const rx = (RADIUS + 0.75) * baseP.scale;
-      const ry = rx * 0.36;
+      sharedGL.beginFrame(pw, ph, eye, target, sx, sy);
 
-      ctx.save();
-      // Ambient floor neon glow ring
-      const glow = ctx.createRadialGradient(baseP.x, baseP.y, rx * 0.25, baseP.x, baseP.y, rx * 1.45);
-      glow.addColorStop(0, "rgba(56, 189, 248, 0.26)");
-      glow.addColorStop(0.6, "rgba(168, 85, 247, 0.14)");
-      glow.addColorStop(1, "rgba(0, 0, 0, 0)");
-      ctx.fillStyle = glow;
-      ctx.beginPath();
-      ctx.ellipse(baseP.x, baseP.y + 8, rx * 1.45, ry * 1.65, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Metallic 3D turntable rim
-      const rim = ctx.createLinearGradient(baseP.x - rx, baseP.y, baseP.x + rx, baseP.y);
-      rim.addColorStop(0, "#1e293b");
-      rim.addColorStop(0.5, "#334155");
-      rim.addColorStop(1, "#0f172a");
-      ctx.fillStyle = rim;
-      ctx.beginPath();
-      ctx.ellipse(baseP.x, baseP.y + 10, rx, ry, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = "#0b1120";
-      ctx.strokeStyle = "rgba(56, 189, 248, 0.55)";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.ellipse(baseP.x, baseP.y, rx, ry, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    render(ctx, cw, ch) {
-      // Rich deep cosmic studio backdrop with subtle spotlight behind the 3D tower
-      const bg = ctx.createRadialGradient(cw * 0.5, ch * 0.36, 18, cw * 0.5, ch * 0.48, ch * 0.72);
-      bg.addColorStop(0, "#1d2648");
-      bg.addColorStop(0.45, "#0d1328");
-      bg.addColorStop(1, "#050711");
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, cw, ch);
-
-      this.drawStudioPedestal(ctx, cw, ch);
-
-      const faces = [];
-
-      // 1. Tower rings
+      // 1. Opaque 3D Sculpted Cylinder Tower Tiles (hardware Z-buffered!)
       for (let r = 0; r < RINGS; r++) {
+        const y = r * TILE_H;
+        const aoH = r / RINGS;
         for (let c = 0; c < COLS; c++) {
-          if (this.occupied[r][c]) {
-            this.pushCurvedBlockFaces(faces, c, r, this.occupied[r][c], false, false, cw, ch);
-          }
+          const cid = this.occupied[r][c];
+          if (!cid) continue;
+          const ang = (c / COLS) * Math.PI * 2 + this.towerYaw;
+          const x = Math.sin(ang) * RADIUS;
+          const z = Math.cos(ang) * RADIUS;
+          const mat = buildModelMatrix(x, y, z, ang, 0, 0, TILE_W, TILE_H * 0.95, TILE_D);
+          sharedGL.drawBox(mat, COLORS[cid] || COLORS[1], 1.0, 0.02, aoH);
         }
       }
 
-      // 2. Ghost + Active glowing 3D falling cluster
+      // 2. Active Glowing Falling 3D Cluster
       if (!this.gameOver) {
-        const gRing = this.getGhostRing();
         const cells = window.ModeClassic.rotateCells(this.piece, this.rot);
+        const rgb = COLORS[this.pieceColor] || COLORS[1];
         for (const [dx, dy] of cells) {
           const wc = wrapCol(this.col + dx);
-          this.pushCurvedBlockFaces(faces, wc, gRing + dy, this.pieceColor, false, true, cw, ch);
-          this.pushCurvedBlockFaces(faces, wc, this.ring + dy, this.pieceColor, true, false, cw, ch);
+          const ang = (wc / COLS) * Math.PI * 2 + this.towerYaw;
+          const x = Math.sin(ang) * (RADIUS + 0.08);
+          const z = Math.cos(ang) * (RADIUS + 0.08);
+          const mat = buildModelMatrix(x, (this.ring + dy) * TILE_H, z, ang, 0, 0, TILE_W * 1.02, TILE_H * 0.96, TILE_D * 1.08);
+          sharedGL.drawBox(mat, rgb, 1.0, 0.24, 1.0);
         }
       }
 
-      // 3. 3D Rigid-Body Debris
+      // 3. Flying Tumbling 3D Rigid-Body Debris
       for (const d of this.debris) {
-        this.pushDebrisCube(faces, d, cw, ch);
+        const rgb = COLORS[d.colorId] || COLORS[1];
+        const s = d.scale;
+        const mat = buildModelMatrix(d.x, d.y, d.z, d.yaw, d.pitch, d.roll, TILE_W * s, TILE_H * s, TILE_D * s);
+        sharedGL.drawBox(mat, rgb, Math.min(1.0, d.life), 0.14, 1.0);
       }
 
-      // Painter's Algorithm Z-sort (farthest quad to nearest quad -> crisp true 3D occlusion!)
-      faces.sort((a, b) => b.depth - a.depth);
-
-      for (const f of faces) {
-        ctx.save();
-        ctx.globalAlpha = f.alpha;
-
-        if (f.isCubeDebris) {
-          ctx.translate(f.cx, f.cy);
-          ctx.rotate(f.rot);
-          ctx.shadowColor = f.glow;
-          ctx.shadowBlur = 8;
-          ctx.fillStyle = f.front;
-          ctx.fillRect(-f.sz * 0.5, -f.sz * 0.5, f.sz, f.sz);
-          ctx.fillStyle = f.top;
-          ctx.fillRect(-f.sz * 0.5, -f.sz * 0.5, f.sz, f.sz * 0.28);
-          ctx.strokeStyle = "rgba(255,255,255,0.45)";
-          ctx.lineWidth = 1;
-          ctx.strokeRect(-f.sz * 0.5, -f.sz * 0.5, f.sz, f.sz);
-          ctx.restore();
-          continue;
+      // 4. Translucent Ghost Landing Guide (drawn last with depthWrite=false)
+      if (!this.gameOver) {
+        const gl = sharedGL.gl;
+        gl.depthMask(false);
+        const gRing = this.getGhostRing();
+        const cells = window.ModeClassic.rotateCells(this.piece, this.rot);
+        const rgb = COLORS[this.pieceColor] || COLORS[1];
+        for (const [dx, dy] of cells) {
+          const wc = wrapCol(this.col + dx);
+          const ang = (wc / COLS) * Math.PI * 2 + this.towerYaw;
+          const x = Math.sin(ang) * (RADIUS + 0.04);
+          const z = Math.cos(ang) * (RADIUS + 0.04);
+          const mat = buildModelMatrix(x, (gRing + dy) * TILE_H, z, ang, 0, 0, TILE_W, TILE_H * 0.94, TILE_D);
+          sharedGL.drawBox(mat, rgb, 0.28, 0.35, 1.0);
         }
-
-        if (f.glow) {
-          ctx.shadowColor = f.glow;
-          ctx.shadowBlur = 12;
-        }
-
-        const [p0, p1, p2, p3] = f.pts;
-        ctx.beginPath();
-        ctx.moveTo(p0.x, p0.y);
-        ctx.lineTo(p1.x, p1.y);
-        ctx.lineTo(p2.x, p2.y);
-        ctx.lineTo(p3.x, p3.y);
-        ctx.closePath();
-        ctx.fillStyle = f.fill;
-        ctx.fill();
-
-        // Inner glossy 3D crystal bevel inset on front faces
-        if (f.bevelFront) {
-          const mx = (p0.x + p1.x + p2.x + p3.x) * 0.25;
-          const my = (p0.y + p1.y + p2.y + p3.y) * 0.25;
-          const inset = (p) => ({ x: p.x + (mx - p.x) * 0.24, y: p.y + (my - p.y) * 0.24 });
-          const q2 = inset(p2), q3 = inset(p3);
-          ctx.beginPath();
-          ctx.moveTo(p3.x, p3.y);
-          ctx.lineTo(p2.x, p2.y);
-          ctx.lineTo(q2.x, q2.y);
-          ctx.lineTo(q3.x, q3.y);
-          ctx.closePath();
-          ctx.fillStyle = f.hiColor;
-          ctx.fill();
-        }
-
-        ctx.strokeStyle = f.stroke;
-        ctx.lineWidth = 0.9;
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      // 4. Neon Sparks & Explosion Shockwave Rings
-      for (const s of this.sparks) {
-        const sp = this.project(s.x, s.y, s.z, cw, ch);
-        if (!sp) continue;
-        ctx.save();
-        ctx.globalAlpha = Math.max(0, s.life);
-        ctx.fillStyle = s.color;
-        ctx.shadowColor = s.color;
-        ctx.shadowBlur = 8;
-        ctx.beginPath();
-        ctx.arc(sp.x, sp.y, 2.8, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      }
-
-      for (const sw of this.shockwaves) {
-        const p = this.project(0, sw.y, 0, cw, ch);
-        if (!p) continue;
-        ctx.save();
-        ctx.strokeStyle = `rgba(253, 224, 71, ${Math.max(0, sw.alpha).toFixed(2)})`;
-        ctx.shadowColor = "#f59e0b";
-        ctx.shadowBlur = 14;
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.ellipse(p.x, p.y, sw.radius * p.scale, sw.radius * p.scale * 0.35, 0, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
+        gl.depthMask(true);
       }
     }
 
     renderNext(ctx, w, h) {
       ctx.clearRect(0, 0, w, h);
       const cells = window.ModeClassic.SHAPES[this.nextPiece];
-      const pal = PALETTE[this.nextColor] || PALETTE[1];
+      const rgb = COLORS[this.nextColor] || COLORS[1];
+      const css = `rgb(${Math.round(rgb[0]*255)},${Math.round(rgb[1]*255)},${Math.round(rgb[2]*255)})`;
       const sz = 9;
       for (const [dx, dy] of cells) {
         const x = w / 2 + dx * sz - sz / 2;
         const y = h / 2 - dy * sz - sz / 2;
-        ctx.fillStyle = shadeRGB(pal.front, 1.0);
+        ctx.fillStyle = css;
         ctx.fillRect(x, y, sz - 1, sz - 1);
-        ctx.fillStyle = shadeRGB(pal.top, 1.15);
+        ctx.fillStyle = "rgba(255,255,255,0.45)";
         ctx.fillRect(x, y, sz - 1, 2.5);
       }
     }
   }
 
-  return { Hard3DMahjongTower };
+  return { Hard3DMahjongTower, COLS };
 })();
