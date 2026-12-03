@@ -182,7 +182,14 @@ namespace BlockClassic.Modes.Classic
                 }
             }
 
-            List<int> fullRows = FindAndClearFullRows();
+            List<int> fullRows = new List<int>();
+            while (true)
+            {
+                List<int> batch = FindAndClearFullRows();
+                if (batch.Count == 0) break;
+                fullRows.AddRange(batch);
+                DropLeftoverBlocksIntoEmptySpaces();
+            }
             result.LinesCleared = fullRows.Count;
             result.ClearedRowIndices = fullRows;
 
@@ -255,6 +262,26 @@ namespace BlockClassic.Modes.Classic
             }
 
             return cleared;
+        }
+
+        private void DropLeftoverBlocksIntoEmptySpaces()
+        {
+            for (int x = 0; x < Width; x++)
+            {
+                int writeY = 0;
+                for (int readY = 0; readY < Height; readY++)
+                {
+                    if (Grid[x, readY] != 0)
+                    {
+                        if (writeY != readY)
+                        {
+                            Grid[x, writeY] = Grid[x, readY];
+                            Grid[x, readY] = 0;
+                        }
+                        writeY++;
+                    }
+                }
+            }
         }
 
         private bool SpawnNextPiece()

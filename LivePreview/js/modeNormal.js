@@ -156,24 +156,20 @@ window.ModeNormal = (function () {
           }
         }
 
-        // Collapse rows & drop floating single overhangs for signature Normal.mp4 cascades
+        // Collapse cleared rows AND drop ALL leftover upper jewels down into any empty spaces below!
         const nextGrid = this.grid.filter((_, idx) => !full.includes(idx));
         while (nextGrid.length < H) nextGrid.push(Array(W).fill(0));
         this.grid = nextGrid;
 
         for (let x = 0; x < W; x++) {
-          for (let y = 1; y < H; y++) {
-            if (this.grid[y][x] !== 0 && this.grid[y - 1][x] === 0) {
-              const sameL = x > 0 && this.grid[y][x - 1] === this.grid[y][x];
-              const sameR = x < W - 1 && this.grid[y][x + 1] === this.grid[y][x];
-              if (!sameL && !sameR) {
-                let ny = y;
-                while (ny > 0 && this.grid[ny - 1][x] === 0) {
-                  this.grid[ny - 1][x] = this.grid[ny][x];
-                  this.grid[ny][x] = 0;
-                  ny--;
-                }
+          let writeY = 0;
+          for (let readY = 0; readY < H; readY++) {
+            if (this.grid[readY][x] !== 0) {
+              if (writeY !== readY) {
+                this.grid[writeY][x] = this.grid[readY][x];
+                this.grid[readY][x] = 0;
               }
+              writeY++;
             }
           }
         }

@@ -162,13 +162,18 @@ window.ModeClassic = (function () {
       }
       if (window.BlockAudio) window.BlockAudio.playLand();
 
-      const full = [];
-      for (let y = 0; y < H; y++) {
-        if (this.grid[y].every(v => v !== 0)) full.push(y);
-      }
+      let totalCleared = 0;
+      let chain = 0;
 
-      if (full.length > 0) {
-        this.combo++;
+      while (true) {
+        const full = [];
+        for (let y = 0; y < H; y++) {
+          if (this.grid[y].every(v => v !== 0)) full.push(y);
+        }
+        if (full.length === 0) break;
+
+        chain++;
+        totalCleared += full.length;
         for (const r of full) {
           for (let x = 0; x < W; x++) {
             const col = COLORS[this.grid[r][x]] ? COLORS[this.grid[r][x]][0] : "#38bdf8";
@@ -181,21 +186,39 @@ window.ModeClassic = (function () {
             }
           }
         }
+
         const remaining = this.grid.filter((_, idx) => !full.includes(idx));
         while (remaining.length < H) remaining.push(Array(W).fill(0));
         this.grid = remaining;
 
-        const basePts = [0, 100, 300, 500, 800][Math.min(full.length, 4)];
+        // Drop all remaining leftover blocks above empty cells straight down column-by-column
+        for (let x = 0; x < W; x++) {
+          let writeY = 0;
+          for (let readY = 0; readY < H; readY++) {
+            if (this.grid[readY][x] !== 0) {
+              if (writeY !== readY) {
+                this.grid[writeY][x] = this.grid[readY][x];
+                this.grid[readY][x] = 0;
+              }
+              writeY++;
+            }
+          }
+        }
+      }
+
+      if (totalCleared > 0) {
+        this.combo += chain;
+        const basePts = [0, 100, 300, 500, 800][Math.min(totalCleared, 4)];
         const mult = this.difficulty === 2 ? 2 : 1;
         this.score += basePts * this.level * mult + (this.combo - 1) * 50;
-        this.lines += full.length;
+        this.lines += totalCleared;
         this.level = 1 + Math.floor(this.lines / 10);
 
         if (window.BlockAudio) window.BlockAudio.playBreak(this.combo);
-        if (this.cb.onCombo && (full.length >= 2 || this.combo >= 2)) {
-          this.cb.onCombo(full.length === 4 ? "TETRIS!" : `COMBO x${this.combo}!`);
+        if (this.cb.onCombo && (totalCleared >= 2 || this.combo >= 2)) {
+          this.cb.onCombo(totalCleared >= 4 ? "TETRIS!" : `COMBO x${this.combo}!`);
         }
-        if (this.cb.onProgress) this.cb.onProgress(this.score, this.lines, this.level, this.combo, full.length);
+        if (this.cb.onProgress) this.cb.onProgress(this.score, this.lines, this.level, this.combo, totalCleared);
       } else {
         this.combo = 0;
         this.score += bonus || 10;

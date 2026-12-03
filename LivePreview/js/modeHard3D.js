@@ -348,6 +348,7 @@ window.ModeHard3D = (function () {
     constructor(callbacks) {
       this.cb = callbacks || {};
       this.occupied = Array.from({ length: RINGS }, () => Array(COLS).fill(0));
+      this.fallOffsets = Array.from({ length: RINGS }, () => Array(COLS).fill(0));
       this.score = 0;
       this.ringsDestroyed = 0;
       this.level = 1;
@@ -518,23 +519,51 @@ window.ModeHard3D = (function () {
         if (wr >= 0 && wr < RINGS) this.occupied[wr][wc] = this.pieceColor;
       }
 
-      const fullRings = [];
-      for (let r = 0; r < RINGS; r++) {
-        if (this.occupied[r].every(v => v !== 0)) fullRings.push(r);
-      }
+      let totalRingsCleared = 0;
+      let waveOrder = 0;
 
-      if (fullRings.length > 0) {
+      // Cascade loop: clear full 360° rings -> drop ALL leftover upper blocks into empty gaps below -> repeat if chain-completed!
+      while (true) {
+        const fullRings = [];
+        for (let r = 0; r < RINGS; r++) {
+          if (this.occupied[r].every(v => v !== 0)) fullRings.push(r);
+        }
+        if (fullRings.length === 0) break;
+
         fullRings.reverse();
-        this.shake = Math.min(1.0, 0.52 * fullRings.length);
+        for (const ringIdx of fullRings) {
+          this.queueRingWaveExplosion(ringIdx, this.occupied[ringIdx].slice(), waveOrder * 0.14);
+          const curOrder = waveOrder + 1;
+          setTimeout(() => { if (window.BlockAudio) window.BlockAudio.playBreak(curOrder); }, waveOrder * 140);
+          waveOrder++;
+        }
 
-        fullRings.forEach((ringIdx, order) => {
-          this.queueRingWaveExplosion(ringIdx, this.occupied[ringIdx].slice(), order * 0.14);
-          setTimeout(() => { if (window.BlockAudio) window.BlockAudio.playBreak(order + 1); }, order * 140);
-        });
+        totalRingsCleared += fullRings.length;
 
+        // 1. Remove destroyed full rings
         const kept = this.occupied.filter((_, idx) => !fullRings.includes(idx));
         while (kept.length < RINGS) kept.push(Array(COLS).fill(0));
         this.occupied = kept;
+
+        // 2. Column gravity: any leftover blocks sitting above empty slots below ALSO fall straight down smoothly!
+        for (let c = 0; c < COLS; c++) {
+          let writeR = 0;
+          for (let readR = 0; readR < RINGS; readR++) {
+            if (this.occupied[readR][c] !== 0) {
+              if (writeR !== readR) {
+                const dropDist = (readR - writeR) * TILE_H;
+                this.occupied[writeR][c] = this.occupied[readR][c];
+                this.occupied[readR][c] = 0;
+                this.fallOffsets[writeR][c] = dropDist;
+              }
+              writeR++;
+            }
+          }
+        }
+      }
+
+      if (totalRingsCleared > 0) {
+        this.shake = Math.min(1.0, 0.52 * totalRingsCleared);
 
         // Keep tower tall & monumental
         let topOcc = -1;
@@ -544,21 +573,23 @@ window.ModeHard3D = (function () {
         if (topOcc < 9) {
           for (let add = 0; add < 3; add++) {
             this.occupied.pop();
+            this.fallOffsets.pop();
             const notch = Math.floor(Math.random() * COLS);
             const colId = 1 + Math.floor(Math.random() * 7);
             const newRing = Array.from({ length: COLS }, (_, c) => (c === notch || c === wrapCol(notch + 1)) ? 0 : colId);
             this.occupied.unshift(newRing);
+            this.fallOffsets.unshift(Array(COLS).fill(0));
           }
         }
 
-        const pts = fullRings.length * 600 * this.level;
+        const pts = totalRingsCleared * 600 * this.level;
         this.score += pts;
-        this.ringsDestroyed += fullRings.length;
+        this.ringsDestroyed += totalRingsCleared;
         this.level = 1 + Math.floor(this.ringsDestroyed / 4);
         if (this.cb.onCombo) {
-          this.cb.onCombo(fullRings.length >= 2 ? `NỔ THÁP x${fullRings.length}!` : `VỠ VÒNG 3D! +${pts}`);
+          this.cb.onCombo(totalRingsCleared >= 2 ? `NỔ THÁP x${totalRingsCleared}!` : `VỠ VÒNG 3D! +${pts}`);
         }
-        if (this.cb.onProgress) this.cb.onProgress(this.score, this.ringsDestroyed, this.level, fullRings.length, fullRings.length);
+        if (this.cb.onProgress) this.cb.onProgress(this.score, this.ringsDestroyed, this.level, totalRingsCleared, totalRingsCleared);
       } else {
         this.score += 40;
         if (window.BlockAudio) window.BlockAudio.playLand();
@@ -571,6 +602,15 @@ window.ModeHard3D = (function () {
     update(dt) {
       this.towerYaw += (this.targetYaw - this.towerYaw) * Math.min(1, dt * 11);
       if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 2.6);
+
+      // Animate leftover upper blocks smoothly dropping down into empty spaces below
+      for (let r = 0; r < RINGS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          if (this.fallOffsets[r][c] > 0.001) {
+            this.fallOffsets[r][c] = Math.max(0, this.fallOffsets[r][c] - dt * 14.0);
+          }
+        }
+      }
 
       // Process sweeping 360° wave explosions
       for (const w of this.pendingWaves) {
@@ -629,13 +669,13 @@ window.ModeHard3D = (function () {
 
       sharedGL.beginFrame(pw, ph, eye, target, sx, sy);
 
-      // 1. Opaque 3D Sculpted Cylinder Tower Tiles (hardware Z-buffered!)
+      // 1. Opaque 3D Sculpted Cylinder Tower Tiles (hardware Z-buffered + smooth drop offsets!)
       for (let r = 0; r < RINGS; r++) {
-        const y = r * TILE_H;
         const aoH = r / RINGS;
         for (let c = 0; c < COLS; c++) {
           const cid = this.occupied[r][c];
           if (!cid) continue;
+          const y = r * TILE_H + this.fallOffsets[r][c];
           const ang = (c / COLS) * Math.PI * 2 + this.towerYaw;
           const x = Math.sin(ang) * RADIUS;
           const z = Math.cos(ang) * RADIUS;

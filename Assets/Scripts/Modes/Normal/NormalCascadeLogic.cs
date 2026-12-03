@@ -286,25 +286,20 @@ namespace BlockClassic.Modes.Normal
 
         private void SettleUnsupportedJewels()
         {
-            // Soft gravity for floating 1-tile overhangs so chained lines snap into place
+            // Drop ALL leftover upper blocks straight down into any empty spaces below
             for (int x = 0; x < Width; x++)
             {
-                for (int y = 1; y < Height; y++)
+                int writeY = 0;
+                for (int readY = 0; readY < Height; readY++)
                 {
-                    if (Grid[x, y] != JewelColor.Empty && Grid[x, y - 1] == JewelColor.Empty)
+                    if (Grid[x, readY] != JewelColor.Empty)
                     {
-                        bool hasLeft = (x > 0 && Grid[x - 1, y] == Grid[x, y]);
-                        bool hasRight = (x < Width - 1 && Grid[x + 1, y] == Grid[x, y]);
-                        if (!hasLeft && !hasRight)
+                        if (writeY != readY)
                         {
-                            int ny = y;
-                            while (ny > 0 && Grid[x, ny - 1] == JewelColor.Empty)
-                            {
-                                Grid[x, ny - 1] = Grid[x, ny];
-                                Grid[x, ny] = JewelColor.Empty;
-                                ny--;
-                            }
+                            Grid[x, writeY] = Grid[x, readY];
+                            Grid[x, readY] = JewelColor.Empty;
                         }
+                        writeY++;
                     }
                 }
             }

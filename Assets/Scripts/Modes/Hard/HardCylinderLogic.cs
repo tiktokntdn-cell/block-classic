@@ -228,30 +228,34 @@ namespace BlockClassic.Modes.Hard
                 }
             }
 
-            // Detect ALL completed 360-degree rings
-            List<int> completedRings = new List<int>();
-            for (int r = 0; r < Rings; r++)
-            {
-                if (GetRingFillCount(r) == Columns)
-                {
-                    completedRings.Add(r);
-                }
-            }
+            int chainOrder = 0;
+            int totalDestroyedNow = 0;
 
-            if (completedRings.Count > 0)
+            // Cascade loop: detonate full 360° rings -> drop ALL leftover upper blocks into empty gaps below -> chain clear!
+            while (true)
             {
-                // Detonate top-to-bottom like the sequential ring blasts in Hard.mp4
+                List<int> completedRings = new List<int>();
+                for (int r = 0; r < Rings; r++)
+                {
+                    if (GetRingFillCount(r) == Columns)
+                    {
+                        completedRings.Add(r);
+                    }
+                }
+                if (completedRings.Count == 0) break;
+
                 completedRings.Sort();
                 completedRings.Reverse();
 
                 for (int i = 0; i < completedRings.Count; i++)
                 {
+                    chainOrder++;
                     int ringIdx = completedRings[i];
                     RingExplosionEvent evt = new RingExplosionEvent
                     {
                         RingIndex = ringIdx,
-                        ChainOrder = i + 1,
-                        PointsEarned = 500 * (i + 1) * TowerLevel
+                        ChainOrder = chainOrder,
+                        PointsEarned = 500 * chainOrder * TowerLevel
                     };
                     for (int c = 0; c < Columns; c++)
                     {
@@ -262,12 +266,16 @@ namespace BlockClassic.Modes.Hard
                     result.TotalPointsEarned += evt.PointsEarned;
                 }
 
-                // Collapse remaining upper rings downward smoothly
                 CollapseDestroyedRings(completedRings);
+                DropLeftoverBlocksIntoEmptySpaces();
+                totalDestroyedNow += completedRings.Count;
+            }
 
-                result.RingsDestroyed = completedRings.Count;
-                TotalRingsDestroyed += completedRings.Count;
-                if (completedRings.Count > HighestRingChain) HighestRingChain = completedRings.Count;
+            if (totalDestroyedNow > 0)
+            {
+                result.RingsDestroyed = totalDestroyedNow;
+                TotalRingsDestroyed += totalDestroyedNow;
+                if (totalDestroyedNow > HighestRingChain) HighestRingChain = totalDestroyedNow;
                 TowerLevel = 1 + (TotalRingsDestroyed / 4);
 
                 // Replenish fresh lower carved ring if tower gets too short so endless mode stays epic
@@ -304,6 +312,26 @@ namespace BlockClassic.Modes.Hard
                 for (int c = 0; c < Columns; c++)
                 {
                     Occupied[c, r] = false;
+                }
+            }
+        }
+
+        private void DropLeftoverBlocksIntoEmptySpaces()
+        {
+            for (int c = 0; c < Columns; c++)
+            {
+                int writeR = 0;
+                for (int readR = 0; readR < Rings; readR++)
+                {
+                    if (Occupied[c, readR])
+                    {
+                        if (writeR != readR)
+                        {
+                            Occupied[c, writeR] = true;
+                            Occupied[c, readR] = false;
+                        }
+                        writeR++;
+                    }
                 }
             }
         }

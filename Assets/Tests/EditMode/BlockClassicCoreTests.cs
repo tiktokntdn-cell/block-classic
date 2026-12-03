@@ -116,6 +116,17 @@ namespace BlockClassic.Tests
             AssertTrue(explode.RingsDestroyed >= 2, "Hard cylinder triggers multi-ring chain explosion");
             AssertTrue(explode.Explosions[0].DetonatedTiles.Count == 24, "Each detonated ring releases all 24 3D Mahjong tiles");
             AssertTrue(cyl.TotalRingsDestroyed >= 2 && cyl.Score >= 1500, "Hard cylinder scores chain ring explosions accurately");
+
+            // Test leftover upper block dropping into empty lower slot after upper ring clears -> triggers chain ring clear!
+            HardCylinderLogic cascadeCyl = new HardCylinderLogic(24, 16, 303);
+            cascadeCyl.StartNewGame();
+            for (int r = 0; r < 16; r++) for (int c = 0; c < 24; c++) cascadeCyl.Occupied[c, r] = false;
+            // Ring 0 missing ONLY col 0; Ring 1 full (will explode); Ring 2 has leftover block at col 0!
+            for (int c = 1; c < 24; c++) cascadeCyl.Occupied[c, 0] = true;
+            for (int c = 0; c < 24; c++) cascadeCyl.Occupied[c, 1] = true;
+            cascadeCyl.Occupied[0, 2] = true;
+            HardDropResult chainRes = cascadeCyl.HardDrop();
+            AssertTrue(chainRes.RingsDestroyed >= 2, "Hard cylinder drops leftover upper block into lower empty slot and chains second ring explosion");
         }
 
         private static void TestWeatherParserAndOfflineIntegrity()
