@@ -69,38 +69,52 @@ namespace BlockClassic.Weather
             switch (condition)
             {
                 case WeatherCondition.Sunny:
-                    _targetSkyColor = new Color(0.11f, 0.24f, 0.44f);
-                    _targetLightIntensity = 1.35f;
+                    _targetSkyColor = new Color(0.08f, 0.28f, 0.52f);
+                    _targetLightIntensity = 1.40f;
                     PlaySafe(SunRaysParticles);
                     break;
                 case WeatherCondition.Cloudy:
-                    _targetSkyColor = new Color(0.16f, 0.20f, 0.29f);
+                    _targetSkyColor = new Color(0.16f, 0.22f, 0.34f);
                     _targetLightIntensity = 0.85f;
                     PlaySafe(CloudsParticles);
                     break;
                 case WeatherCondition.Rain:
-                    _targetSkyColor = new Color(0.09f, 0.14f, 0.24f);
+                    _targetSkyColor = new Color(0.06f, 0.18f, 0.30f);
                     _targetLightIntensity = 0.65f;
                     PlaySafe(CloudsParticles);
                     PlaySafe(RainParticles);
                     break;
                 case WeatherCondition.HeavyRain:
-                    _targetSkyColor = new Color(0.06f, 0.09f, 0.17f);
+                    _targetSkyColor = new Color(0.04f, 0.10f, 0.22f);
                     _targetLightIntensity = 0.50f;
                     PlaySafe(CloudsParticles);
                     PlaySafe(HeavyRainParticles);
                     break;
                 case WeatherCondition.Thunderstorm:
-                    _targetSkyColor = new Color(0.05f, 0.06f, 0.13f);
+                    _targetSkyColor = new Color(0.11f, 0.06f, 0.22f);
                     _targetLightIntensity = 0.42f;
                     PlaySafe(CloudsParticles);
                     PlaySafe(HeavyRainParticles);
                     break;
                 case WeatherCondition.Night:
-                    _targetSkyColor = new Color(0.03f, 0.05f, 0.12f);
+                    _targetSkyColor = new Color(0.03f, 0.06f, 0.18f);
                     _targetLightIntensity = 0.55f;
                     PlaySafe(StarsParticles);
                     break;
+            }
+        }
+
+        public static Color GetReactiveUIAccent(WeatherCondition condition)
+        {
+            switch (condition)
+            {
+                case WeatherCondition.Sunny: return new Color(0.98f, 0.75f, 0.15f);
+                case WeatherCondition.Cloudy: return new Color(0.58f, 0.64f, 0.72f);
+                case WeatherCondition.Rain: return new Color(0.22f, 0.74f, 0.97f);
+                case WeatherCondition.HeavyRain: return new Color(0.38f, 0.65f, 0.98f);
+                case WeatherCondition.Thunderstorm: return new Color(0.75f, 0.52f, 0.99f);
+                case WeatherCondition.Night: return new Color(0.18f, 0.83f, 0.75f);
+                default: return new Color(0.22f, 0.74f, 0.97f);
             }
         }
 

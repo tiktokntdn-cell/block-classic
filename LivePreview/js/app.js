@@ -416,6 +416,13 @@
   document.getElementById("optWeather").addEventListener("change", (e) => {
     window.BlockState.data.settings.weather = e.target.checked;
     window.BlockState.save();
+    window.BlockWeather.notifyUI();
+  });
+  document.getElementById("menuWeatherPill").style.cursor = "pointer";
+  document.getElementById("menuWeatherPill").addEventListener("click", async () => {
+    showToast("🌍 Đang đồng bộ thời tiết thực Open-Meteo...");
+    const res = await window.BlockWeather.syncWithGeolocation();
+    showToast(`Thời tiết: ${res.source}`);
   });
   document.getElementById("optVibration").addEventListener("change", (e) => {
     window.BlockState.data.settings.vibration = e.target.checked;
