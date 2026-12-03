@@ -6,7 +6,7 @@
   <title>BLOCK CLASSIC — Live Mobile Preview</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,500;0,600;0,700;0,800;0,900;1,700&family=Outfit:wght@700;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body class="theme-obsidian_neon">
@@ -204,6 +204,15 @@
                 <canvas id="nextPieceCanvas" width="42" height="32"></canvas>
               </div>
             </header>
+
+            <!-- Rising Row Pressure Countdown Bar -->
+            <div class="rise-bar-wrap" id="riseBarWrap">
+              <div class="rise-bar-head">
+                <span>⬆️ Đáy sắp trồi lên</span>
+                <strong id="riseTimerText">10.0s</strong>
+              </div>
+              <div class="rise-bar-track"><div class="rise-bar-fill" id="riseBarFill"></div></div>
+            </div>
 
             <div class="gameplay-stage">
               <canvas id="gameCanvas" class="game-canvas"></canvas>

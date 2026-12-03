@@ -216,6 +216,31 @@ namespace BlockClassic.Modes.Hard
             return count;
         }
 
+        public float GetRiseIntervalSeconds()
+        {
+            return Math.Max(3.0f, 10.5f - (TowerLevel - 1) * 0.85f);
+        }
+
+        public bool PushRisingRing()
+        {
+            if (IsGameOver) return false;
+            if (GetRingFillCount(Rings - 2) > 0)
+            {
+                IsGameOver = true;
+                return false;
+            }
+            for (int r = Rings - 1; r >= 1; r--)
+            {
+                for (int c = 0; c < Columns; c++) Occupied[c, r] = Occupied[c, r - 1];
+            }
+            int gap = _rng.Next(0, Columns);
+            for (int c = 0; c < Columns; c++)
+            {
+                Occupied[c, 0] = !(c == gap || c == WrapCol(gap + 1));
+            }
+            return true;
+        }
+
         private HardDropResult LockAndExplode()
         {
             HardDropResult result = new HardDropResult();

@@ -500,6 +500,15 @@
 
     if (currentScreen === "gameplay" && activeGame) {
       if (!paused) activeGame.update(dt);
+      if (activeGame.getRiseProgress) {
+        const rp = activeGame.getRiseProgress();
+        const fill = document.getElementById("riseBarFill");
+        const txt = document.getElementById("riseTimerText");
+        const wrap = document.getElementById("riseBarWrap");
+        if (fill) fill.style.width = (rp.ratio * 100).toFixed(1) + "%";
+        if (txt) txt.textContent = rp.remaining.toFixed(1) + "s";
+        if (wrap) wrap.classList.toggle("urgent", rp.remaining <= 2.2);
+      }
       if (activeModeName === "hard" && activeGame.renderWebGL) {
         const rect = gameCanvas3D.getBoundingClientRect();
         if (rect.width > 10 && rect.height > 10) {

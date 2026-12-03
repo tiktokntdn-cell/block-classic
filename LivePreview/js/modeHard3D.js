@@ -358,15 +358,64 @@ window.ModeHard3D = (function () {
       this.targetYaw = 0;
       this.shake = 0;
 
-      // Sweeping 360° wave explosion queue + real 3D rigid-body debris
+      // Sweeping 360° wave explosion queue + real 3D rigid-body debris + rising bottom ring timer
       this.debris = [];
       this.pendingWaves = [];
       this.fallTimer = 0;
+      this.riseTimer = 0;
+      this.riseVisualOffset = 0;
+      this.dangerWarned = false;
 
       this.buildSteppedTower();
       this.nextPiece = 1 + Math.floor(Math.random() * 7);
       this.nextColor = 1 + Math.floor(Math.random() * 7);
       this.spawnNext();
+    }
+
+    getRiseInterval() {
+      // Starts at 10.5s at Level 1 and speeds up steadily each level (down to 3.0s)
+      return Math.max(3.0, 10.5 - (this.level - 1) * 0.85);
+    }
+
+    getRiseProgress() {
+      const iv = this.getRiseInterval();
+      return { remaining: Math.max(0, iv - this.riseTimer), ratio: Math.min(1, this.riseTimer / iv) };
+    }
+
+    pushRisingRing() {
+      if (this.gameOver) return;
+      // If highest playable ring already occupied -> Tower overflows -> Game Over
+      if (this.occupied[RINGS - 2].some(v => v !== 0)) {
+        this.gameOver = true;
+        if (this.cb.onGameOver) this.cb.onGameOver(this.score);
+        return;
+      }
+
+      this.occupied.pop();
+      this.fallOffsets.pop();
+
+      const frontCol = wrapCol(Math.round(-this.targetYaw / (Math.PI * 2 / COLS)));
+      const gapStart = wrapCol(frontCol - 1 + Math.floor((Math.random() - 0.5) * 3));
+      const colId = 1 + Math.floor(Math.random() * 7);
+      const newRing = Array.from({ length: COLS }, (_, c) => (c === gapStart || c === wrapCol(gapStart + 1)) ? 0 : colId);
+
+      this.occupied.unshift(newRing);
+      this.fallOffsets.unshift(Array(COLS).fill(0));
+      this.riseVisualOffset = -TILE_H; // Smooth upward heave animation!
+      this.shake = Math.max(this.shake, 0.25);
+
+      if (!this.canPlace(this.piece, this.col, this.ring, this.rot)) {
+        if (this.canPlace(this.piece, this.col, this.ring + 1, this.rot)) this.ring++;
+      }
+      if (window.BlockAudio) window.BlockAudio.playRiseRumble();
+
+      const high = this.occupied[RINGS - 5].some(v => v !== 0);
+      if (high && !this.dangerWarned && window.BlockVoice) {
+        this.dangerWarned = true;
+        window.BlockVoice.speak("danger", false);
+      } else if (!high) {
+        this.dangerWarned = false;
+      }
     }
 
     // Sculpt the iconic massive stepped spiral hollow cylinder centered DEAD-FRONT matching Hard.mp4 (15 visible rings x 15 front cols)!
@@ -603,7 +652,10 @@ window.ModeHard3D = (function () {
       this.towerYaw += (this.targetYaw - this.towerYaw) * Math.min(1, dt * 11);
       if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 2.6);
 
-      // Animate leftover upper blocks smoothly dropping down into empty spaces below
+      // Animate leftover upper blocks smoothly dropping down & smooth upward bottom-ring heave
+      if (this.riseVisualOffset < -0.001) {
+        this.riseVisualOffset = Math.min(0, this.riseVisualOffset + dt * 4.2);
+      }
       for (let r = 0; r < RINGS; r++) {
         for (let c = 0; c < COLS; c++) {
           if (this.fallOffsets[r][c] > 0.001) {
@@ -649,6 +701,12 @@ window.ModeHard3D = (function () {
         this.fallTimer = 0;
         if (!this.move(0, -1)) this.lockAndDetonate();
       }
+
+      this.riseTimer += dt;
+      if (this.riseTimer >= this.getRiseInterval()) {
+        this.riseTimer = 0;
+        this.pushRisingRing();
+      }
     }
 
     renderWebGL(canvas3D, cw, ch) {
@@ -675,7 +733,7 @@ window.ModeHard3D = (function () {
         for (let c = 0; c < COLS; c++) {
           const cid = this.occupied[r][c];
           if (!cid) continue;
-          const y = r * TILE_H + this.fallOffsets[r][c];
+          const y = r * TILE_H + this.fallOffsets[r][c] + this.riseVisualOffset;
           const ang = (c / COLS) * Math.PI * 2 + this.towerYaw;
           const x = Math.sin(ang) * RADIUS;
           const z = Math.cos(ang) * RADIUS;

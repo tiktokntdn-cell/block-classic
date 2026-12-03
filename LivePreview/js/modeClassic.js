@@ -49,9 +49,54 @@ window.ModeClassic = (function () {
       this.particles = [];
       this.flashRows = [];
       this.fallTimer = 0;
+      this.riseTimer = 0;
+      this.dangerWarned = false;
 
       this.nextKind = this.popBag();
       this.spawnNext();
+    }
+
+    getRiseInterval() {
+      const base = this.difficulty === 0 ? 16.0 : (this.difficulty === 2 ? 8.5 : 12.0);
+      const step = this.difficulty === 0 ? 1.1 : (this.difficulty === 2 ? 0.8 : 1.0);
+      const minSec = this.difficulty === 0 ? 4.5 : (this.difficulty === 2 ? 2.5 : 3.5);
+      return Math.max(minSec, base - (this.level - 1) * step);
+    }
+
+    getRiseProgress() {
+      const iv = this.getRiseInterval();
+      return { remaining: Math.max(0, iv - this.riseTimer), ratio: Math.min(1, this.riseTimer / iv) };
+    }
+
+    pushRisingRow() {
+      if (this.gameOver) return;
+      // If top row already occupied -> Game Over
+      if (this.grid[H - 1].some(v => v !== 0)) {
+        this.gameOver = true;
+        if (this.cb.onGameOver) this.cb.onGameOver(this.score);
+        return;
+      }
+      this.grid.pop();
+      const hole1 = Math.floor(Math.random() * W);
+      const hole2 = (hole1 + 1 + Math.floor(Math.random() * (W - 2))) % W;
+      const colorId = 1 + Math.floor(Math.random() * 7);
+      const newRow = Array.from({ length: W }, (_, x) => (x === hole1 || x === hole2) ? 0 : colorId);
+      this.grid.unshift(newRow);
+
+      // Keep active piece above pushed blocks
+      if (!this.canPlace(this.kind, this.px, this.py, this.rot)) {
+        if (this.canPlace(this.kind, this.px, this.py + 1, this.rot)) this.py++;
+      }
+      if (window.BlockAudio) window.BlockAudio.playRiseRumble();
+
+      // Check danger height warning
+      const high = this.grid[H - 4].some(v => v !== 0);
+      if (high && !this.dangerWarned && window.BlockVoice) {
+        this.dangerWarned = true;
+        window.BlockVoice.speak("danger", false);
+      } else if (!high) {
+        this.dangerWarned = false;
+      }
     }
 
     popBag() {
@@ -243,6 +288,12 @@ window.ModeClassic = (function () {
       if (this.fallTimer >= this.getInterval()) {
         this.fallTimer = 0;
         if (!this.move(0, -1)) this.lock(0);
+      }
+
+      this.riseTimer += dt;
+      if (this.riseTimer >= this.getRiseInterval()) {
+        this.riseTimer = 0;
+        this.pushRisingRow();
       }
     }
 

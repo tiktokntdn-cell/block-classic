@@ -16,10 +16,25 @@ body.theme-jade_temple { --accent-1: #10b981; --accent-2: #f43f5e; --bg-top: #08
 body.theme-aurora_glass { --accent-1: #2dd4bf; --accent-2: #818cf8; --bg-top: #071929; --bg-bot: #12314f; }
 body.theme-solar_gold { --accent-1: #fbbf24; --accent-2: #fb7185; --bg-top: #1f1408; --bg-bot: #35220c; }
 
-* { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+button, input, select, textarea {
+  font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+code, pre, .qa-log {
+  font-family: 'Cascadia Code', Consolas, monospace;
+}
 
 body {
-  font-family: 'Be Vietnam Pro', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif;
   background: radial-gradient(circle at 22% 18%, #1f2b4d 0%, #070b17 65%, #02040a 100%);
   color: var(--text-main);
   min-height: 100vh;
@@ -28,6 +43,7 @@ body {
   justify-content: center;
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
 }
 
@@ -41,7 +57,7 @@ body {
   color: #e2e8f0;
   padding: 8px 14px;
   border-radius: 999px;
-  font-family: inherit;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
@@ -52,7 +68,7 @@ body {
 
 .dev-pc-note {
   font-size: 11px;
-  line-height: 1.4;
+  line-height: 1.45;
   color: #fde68a;
   background: rgba(245, 158, 11, 0.14);
   border: 1px solid rgba(245, 158, 11, 0.35);
@@ -61,17 +77,17 @@ body {
 }
 
 .hero-title, .brand-title, .hud-stat strong, .best-chip strong, .go-score-box strong {
-  font-family: 'Outfit', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-variant-numeric: tabular-nums;
 }
 
 .hero-title {
-  letter-spacing: 0.5px;
+  letter-spacing: -0.5px;
 }
 
 .sub-header h2, .modal-card h2, .mode-card h3 {
   font-family: 'Be Vietnam Pro', sans-serif;
-  letter-spacing: 0.2px;
+  letter-spacing: 0px;
 }
 
 .workspace-stage {
@@ -615,6 +631,41 @@ body {
 .hud-mini-preview span { font-size: 7.5px; color: var(--text-dim); font-weight: 700; }
 
 .gameplay-stage { position: relative; flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 5px; }
+
+/* Rising Bottom Pressure Bar */
+.rise-bar-wrap {
+  padding: 4px 12px 5px;
+  background: rgba(6, 10, 24, 0.78);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.rise-bar-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--text-dim);
+  margin-bottom: 3px;
+}
+.rise-bar-head strong { color: #38bdf8; font-variant-numeric: tabular-nums; }
+.rise-bar-wrap.urgent .rise-bar-head strong { color: #fb7185; }
+.rise-bar-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+.rise-bar-fill {
+  width: 0%;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #38bdf8, #a855f7);
+  transition: width 0.08s linear;
+}
+.rise-bar-wrap.urgent .rise-bar-fill {
+  background: linear-gradient(90deg, #f97316, #ef4444);
+}
 .game-canvas {
   width: 100%;
   height: 100%;

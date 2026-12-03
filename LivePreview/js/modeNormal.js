@@ -24,12 +24,51 @@ window.ModeNormal = (function () {
       this.shards = [];
       this.popups = [];
       this.fallTimer = 0;
+      this.riseTimer = 0;
       this.screenPulse = 0;
+      this.dangerWarned = false;
 
       this.buildMultiTierCanyon();
       this.nextShape = 1 + Math.floor(Math.random() * 7);
       this.nextColor = 1 + Math.floor(Math.random() * 6);
       this.spawnNext();
+    }
+
+    getRiseInterval() {
+      return Math.max(3.2, 11.0 - (this.level - 1) * 0.85);
+    }
+
+    getRiseProgress() {
+      const iv = this.getRiseInterval();
+      return { remaining: Math.max(0, iv - this.riseTimer), ratio: Math.min(1, this.riseTimer / iv) };
+    }
+
+    pushRisingRow() {
+      if (this.gameOver) return;
+      if (this.grid[H - 1].some(v => v !== 0)) {
+        this.gameOver = true;
+        if (this.cb.onGameOver) this.cb.onGameOver(this.score);
+        return;
+      }
+      this.grid.pop();
+      const gapStart = 2 + Math.floor(Math.random() * (W - 5));
+      const leftCol = 1 + Math.floor(Math.random() * 6);
+      const rightCol = 1 + ((leftCol + 2) % 6);
+      const row = Array.from({ length: W }, (_, x) => (x === gapStart || x === gapStart + 1) ? 0 : (x < gapStart ? leftCol : rightCol));
+      this.grid.unshift(row);
+
+      if (!this.canPlace(this.shape, this.px, this.py, this.rot)) {
+        if (this.canPlace(this.shape, this.px, this.py + 1, this.rot)) this.py++;
+      }
+      if (window.BlockAudio) window.BlockAudio.playRiseRumble();
+
+      const high = this.grid[H - 4].some(v => v !== 0);
+      if (high && !this.dangerWarned && window.BlockVoice) {
+        this.dangerWarned = true;
+        window.BlockVoice.speak("danger", false);
+      } else if (!high) {
+        this.dangerWarned = false;
+      }
     }
 
     // Sculpt the signature multi-tier colorful jewel cliffs & valleys seen in Normal.mp4
@@ -219,6 +258,12 @@ window.ModeNormal = (function () {
         this.fallTimer = 0;
         if (!this.move(0, -1)) this.lockAndCascade();
       }
+
+      this.riseTimer += dt;
+      if (this.riseTimer >= this.getRiseInterval()) {
+        this.riseTimer = 0;
+        this.pushRisingRow();
+      }
     }
 
     drawGlossyJewel(ctx, x, y, sz, colorId, alpha) {
@@ -331,7 +376,7 @@ window.ModeNormal = (function () {
       }
 
       // Floating score popups
-      ctx.font = "900 18px 'Segoe UI', sans-serif";
+      ctx.font = "800 18px 'Be Vietnam Pro', sans-serif";
       ctx.textAlign = "center";
       for (const p of this.popups) {
         ctx.globalAlpha = Math.max(0, p.life);

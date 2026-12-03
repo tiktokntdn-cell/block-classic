@@ -127,6 +127,12 @@ namespace BlockClassic.Tests
             cascadeCyl.Occupied[0, 2] = true;
             HardDropResult chainRes = cascadeCyl.HardDrop();
             AssertTrue(chainRes.RingsDestroyed >= 2, "Hard cylinder drops leftover upper block into lower empty slot and chains second ring explosion");
+
+            // Test level-scaled rising ring interval & upward push
+            float lv1Rise = cascadeCyl.GetRiseIntervalSeconds();
+            bool pushed = cascadeCyl.PushRisingRing();
+            AssertTrue(pushed && cascadeCyl.GetRingFillCount(0) == 22, "Hard cylinder pushes new carved bottom ring upward cleanly");
+            AssertTrue(lv1Rise >= 3.0f && lv1Rise <= 10.5f, "Hard cylinder rise interval scales cleanly with TowerLevel");
         }
 
         private static void TestWeatherParserAndOfflineIntegrity()

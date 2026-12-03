@@ -174,6 +174,13 @@ window.BlockAudio = (function () {
     playTone(88, 28, 0.95, "sine", 0.18);
   }
 
+  // Deep mechanical stone heave when a new row/ring rises from underneath
+  function playRiseRumble() {
+    if (!sfxAllowed()) return;
+    playTone(72, 118, 0.24, "triangle", 0.17);
+    playTone(55, 42, 0.28, "sine", 0.19, 0.04);
+  }
+
   function playGameOver(isRecord) {
     const notes = isRecord ? [523.25, 659.25, 783.99, 1046.5] : [440, 392, 349.23, 261.63];
     notes.forEach((n, i) => playTone(n, n, 0.24, "triangle", 0.11, i * 0.11));
@@ -228,6 +235,7 @@ window.BlockAudio = (function () {
     playLand,
     playBreak,
     playThunderousBrickExplosion,
+    playRiseRumble,
     playThunder,
     playGameOver,
     updateWeatherAmbience,
