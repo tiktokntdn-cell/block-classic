@@ -179,11 +179,17 @@ namespace BlockClassic.Tests
 
         private static void TestProceduralAudioSynthesis()
         {
-            Console.WriteLine("-- Procedural Audio Synthesizer --");
+            Console.WriteLine("-- Procedural Audio Synthesizer & Voice Taunts --");
             float[] clack = ProceduralAudioSynthesizer.GenerateSamples(SynthSoundType.HardTileClack, 0);
             float[] boom = ProceduralAudioSynthesizer.GenerateSamples(SynthSoundType.HardRingExplosion, 2);
             float[] chime = ProceduralAudioSynthesizer.GenerateSamples(SynthSoundType.NormalJewelChime, 3);
             AssertTrue(clack.Length > 1000 && boom.Length > 10000 && chime.Length > 5000, "Synthesizes non-empty PCM audio buffers for all 3 modes");
+
+            VoiceTauntManager taunts = new VoiceTauntManager(99);
+            string s1 = taunts.GetTauntForClear(1, 1);
+            string s2 = taunts.GetTauntForClear(2, 2);
+            string s3 = taunts.GetTauntForClear(4, 4);
+            AssertTrue(!string.IsNullOrEmpty(s1) && !string.IsNullOrEmpty(s2) && !string.IsNullOrEmpty(s3), "Vietnamese sassy voice taunt manager returns lines for single, combo, and mega clears");
         }
 
         public static int Main(string[] args)

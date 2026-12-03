@@ -42,6 +42,7 @@ window.BlockState = (function () {
         music: true,
         weather: true,
         vibration: true,
+        voiceTaunt: true,
         classicDifficulty: 1,
         activeTheme: "obsidian_neon"
       },

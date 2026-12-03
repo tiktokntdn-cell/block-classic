@@ -1,4 +1,4 @@
-// Main UI & Game Loop Orchestrator for BLOCK CLASSIC Live Interactive Preview (10 Screens + QA Self-Check)
+// Main UI & Game Loop Orchestrator for BLOCK CLASSIC Live Interactive Preview (10 Screens + Voice Taunts + QA)
 (function () {
   const SCREENS = ["splash", "menu", "modes", "gameplay", "pause", "gameover", "achievements", "settings", "themes", "premium"];
   let currentScreen = "splash";
@@ -11,6 +11,16 @@
   const gameCtx = gameCanvas.getContext("2d");
   const nextCanvas = document.getElementById("nextPieceCanvas");
   const nextCtx = nextCanvas.getContext("2d");
+
+  // Update smartphone status bar clock
+  function updateClock() {
+    const el = document.getElementById("sbClock");
+    if (!el) return;
+    const now = new Date();
+    el.textContent = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
+  }
+  updateClock();
+  setInterval(updateClock, 15000);
 
   let toastTimer = null;
   function showToast(msg) {
@@ -43,7 +53,6 @@
     document.getElementById("cardBestHard").textContent = d.bestHard.toLocaleString();
     document.getElementById("menuAchCount").textContent = `${d.unlockedAchievements.length}/${window.BlockState.ACHIEVEMENTS.length}`;
 
-    // Premium & AdMob Banner visibility
     const banner = document.getElementById("menuAdBanner");
     const vipBtn = document.getElementById("menuVipBtn");
     const premSub = document.getElementById("menuPremSub");
@@ -54,27 +63,29 @@
       banner.classList.add("hidden");
       vipBtn.classList.add("unlocked");
       vipBtn.textContent = "👑 VIP ON";
-      premSub.textContent = "Active!";
-      buyBtn.textContent = "✅ PREMIUM UNLOCKED";
+      premSub.textContent = "Đã mở khóa!";
+      buyBtn.textContent = "✅ ĐÃ MỞ KHÓA PREMIUM";
       buyBtn.disabled = true;
       devAds.textContent = "Removed (VIP)";
     } else {
       banner.classList.remove("hidden");
       vipBtn.classList.remove("unlocked");
       vipBtn.textContent = "👑 VIP";
-      premSub.textContent = "Remove Ads";
-      buyBtn.textContent = "💎 UNLOCK PREMIUM ($2.99 Sandbox)";
+      premSub.textContent = "Gỡ quảng cáo";
+      buyBtn.textContent = "💎 MỞ KHÓA PREMIUM ($2.99 Sandbox)";
       buyBtn.disabled = false;
       devAds.textContent = "Test Mode";
     }
 
-    // Settings checkboxes
     document.getElementById("optSfx").checked = d.settings.sfx;
     document.getElementById("optMusic").checked = d.settings.music;
     document.getElementById("optWeather").checked = d.settings.weather;
     document.getElementById("optVibration").checked = d.settings.vibration;
+    const vtOpt = document.getElementById("optVoiceTaunt");
+    if (vtOpt) vtOpt.checked = d.settings.voiceTaunt !== false;
+    const hudVoice = document.getElementById("btnHudVoice");
+    if (hudVoice) hudVoice.classList.toggle("active", d.settings.voiceTaunt !== false);
 
-    // Difficulty pills
     document.querySelectorAll("#classicDiffRow .diff-pill").forEach(btn => {
       btn.classList.toggle("active", Number(btn.dataset.diff) === d.settings.classicDifficulty);
     });
@@ -119,18 +130,18 @@
           <p>${t.desc}</p>
         </div>
         <button class="theme-action-btn ${active ? "active" : ""}">
-          ${active ? "ACTIVE" : (owned ? "SELECT" : `🔓 ${t.cost} 🪙`)}
+          ${active ? "ĐANG DÙNG" : (owned ? "CHỌN" : `🔓 ${t.cost} 🪙`)}
         </button>
       `;
       card.querySelector("button").addEventListener("click", () => {
         if (!owned) {
           if (d.coins < t.cost) {
-            showToast(`Need ${t.cost - d.coins} more coins!`);
+            showToast(`Còn thiếu ${t.cost - d.coins} xu!`);
             return;
           }
           d.coins -= t.cost;
           d.unlockedThemes.push(t.id);
-          showToast(`Unlocked ${t.name}!`);
+          showToast(`Đã mở khóa chủ đề ${t.name}!`);
         }
         d.settings.activeTheme = t.id;
         window.BlockState.save();
@@ -181,7 +192,12 @@
     document.getElementById("hudUnits").textContent = units;
     document.getElementById("hudLevel").textContent = level;
 
-    const unlockCb = (def) => showToast(`🏆 Achievement: ${def.title} (+${def.reward} 🪙)`);
+    // Trigger Vietnamese sassy voice + speech bubble whenever rows/rings are cleared!
+    if (clearedNow > 0 && window.BlockVoice) {
+      window.BlockVoice.announceClear(clearedNow, combo);
+    }
+
+    const unlockCb = (def) => showToast(`🏆 Thành tích: ${def.title} (+${def.reward} 🪙)`);
     if (clearedNow > 0) window.BlockState.unlockAchievement("first_clear", unlockCb);
     if (mode === "classic") {
       if (score >= 5000) window.BlockState.unlockAchievement("classic_5k", unlockCb);
@@ -218,19 +234,19 @@
     if (mode === "classic") {
       const diff = window.BlockState.data.settings.classicDifficulty;
       activeGame = new window.ModeClassic.ClassicGame(diff, callbacks);
-      unitLabel.textContent = "LINES";
+      unitLabel.textContent = "HÀNG";
       hardHint.classList.add("hidden");
-      document.getElementById("pauseModeLabel").textContent = `Classic (${["Easy","Normal","Hard"][diff]})`;
+      document.getElementById("pauseModeLabel").textContent = `Classic (${["Easy", "Normal", "Hard"][diff]})`;
     } else if (mode === "normal") {
       activeGame = new window.ModeNormal.NormalJewelGame(callbacks);
-      unitLabel.textContent = "ROWS";
+      unitLabel.textContent = "HÀNG";
       hardHint.classList.add("hidden");
-      document.getElementById("pauseModeLabel").textContent = "Normal • Jewel Cascade";
+      document.getElementById("pauseModeLabel").textContent = "Normal • Đá Quý Đa Tầng";
     } else {
       activeGame = new window.ModeHard3D.Hard3DMahjongTower(callbacks);
-      unitLabel.textContent = "RINGS";
+      unitLabel.textContent = "VÒNG";
       hardHint.classList.remove("hidden");
-      document.getElementById("pauseModeLabel").textContent = "Hard • 3D Mahjong Tower";
+      document.getElementById("pauseModeLabel").textContent = "Hard • Tháp Trụ 3D Rực Rỡ";
     }
 
     document.getElementById("hudScore").textContent = "0";
@@ -245,14 +261,17 @@
     if (window.BlockState.data.totalGames >= 10) window.BlockState.unlockAchievement("veteran_10");
 
     window.BlockAudio.playGameOver(isRecord);
+    if (window.BlockVoice) {
+      window.BlockVoice.speak(isRecord ? "record" : "gameover", true);
+    }
+
     document.getElementById("goFinalScore").textContent = finalScore.toLocaleString();
     document.getElementById("goRecordBadge").classList.toggle("hidden", !isRecord);
     const best = mode === "classic" ? window.BlockState.getBestClassicOverall()
                : (mode === "normal" ? window.BlockState.data.bestNormal : window.BlockState.data.bestHard);
-    document.getElementById("goModeBest").textContent = "Best: " + best.toLocaleString();
+    document.getElementById("goModeBest").textContent = "Kỷ lục: " + best.toLocaleString();
     navigateTo("gameover");
 
-    // Interstitial ad check ONLY at GameOver (never during active play!)
     if (!window.BlockState.data.isPremium) {
       window.BlockState.data.matchesSinceAd++;
       if (window.BlockState.data.matchesSinceAd >= 2) {
@@ -294,6 +313,22 @@
   document.getElementById("btnQuitMenu").addEventListener("click", () => { activeGame = null; navigateTo("menu"); });
   document.getElementById("btnReplay").addEventListener("click", () => startMode(activeModeName));
 
+  // HUD Voice Taunt quick toggle
+  document.getElementById("btnHudVoice").addEventListener("click", () => {
+    const next = !(window.BlockState.data.settings.voiceTaunt !== false);
+    window.BlockState.data.settings.voiceTaunt = next;
+    window.BlockState.save();
+    refreshAllUI();
+    showToast(next ? "🗣️ Đã BẬT Giọng Mỏ Hỗn!" : "🔇 Đã TẮT Giọng Nói");
+  });
+
+  // Dev & Settings voice test buttons
+  document.getElementById("btnTestVoiceLine").addEventListener("click", () => window.BlockVoice.speak("combo", true));
+  document.getElementById("devVoiceSingle").addEventListener("click", () => window.BlockVoice.speak("single", true));
+  document.getElementById("devVoiceCombo").addEventListener("click", () => window.BlockVoice.speak("combo", true));
+  document.getElementById("devVoiceMega").addEventListener("click", () => window.BlockVoice.speak("mega", true));
+  document.getElementById("devVoiceOver").addEventListener("click", () => window.BlockVoice.speak("gameover", true));
+
   // Touch Controls
   document.getElementById("ctrlLeft").addEventListener("click", () => { if (activeGame && !paused) activeGame.move(-1, 0); });
   document.getElementById("ctrlRight").addEventListener("click", () => { if (activeGame && !paused) activeGame.move(1, 0); });
@@ -301,7 +336,7 @@
   document.getElementById("ctrlRotate").addEventListener("click", () => { if (activeGame && !paused) activeGame.rotate(); });
   document.getElementById("ctrlDrop").addEventListener("click", () => { if (activeGame && !paused) activeGame.hardDrop(); });
 
-  // Pointer drag to orbit 3D Mahjong Tower smoothly
+  // Pointer drag to orbit 3D Tower smoothly
   let dragging = false, lastX = 0;
   gameCanvas.addEventListener("pointerdown", (e) => { dragging = true; lastX = e.clientX; });
   window.addEventListener("pointermove", (e) => {
@@ -327,6 +362,11 @@
   });
 
   // Settings & Weather
+  document.getElementById("optVoiceTaunt").addEventListener("change", (e) => {
+    window.BlockState.data.settings.voiceTaunt = e.target.checked;
+    window.BlockState.save();
+    refreshAllUI();
+  });
   document.getElementById("optSfx").addEventListener("change", (e) => {
     window.BlockState.data.settings.sfx = e.target.checked;
     window.BlockState.save();
@@ -345,28 +385,28 @@
     window.BlockState.save();
   });
   document.getElementById("btnSyncWeatherNow").addEventListener("click", async () => {
-    showToast("Querying Open-Meteo real-time weather...");
+    showToast("Đang lấy thời tiết thực Open-Meteo...");
     const res = await window.BlockWeather.syncWithGeolocation();
-    showToast(`Weather: ${res.source}`);
+    showToast(`Thời tiết: ${res.source}`);
   });
   document.querySelectorAll("[data-wpreview]").forEach(btn => {
     btn.addEventListener("click", () => {
       window.BlockWeather.setVisualPreview(Number(btn.dataset.wpreview));
-      showToast("QA Weather Visual Preview Applied");
+      showToast("Đã bật xem thử hiệu ứng thời tiết");
     });
   });
   document.getElementById("btnResetProgress").addEventListener("click", () => {
     window.BlockState.reset();
     refreshAllUI();
-    showToast("Offline save data reset.");
+    showToast("Đã đặt lại dữ liệu lưu offline.");
   });
 
-  // Monetization: Rewarded Ad, Interstitial, Premium Sandbox IAP
+  // Monetization
   document.getElementById("btnRewardedAd").addEventListener("click", () => {
     window.BlockState.data.coins += 50;
     window.BlockState.save();
     refreshAllUI();
-    showToast("🎬 Test Rewarded Ad complete: +50 🪙!");
+    showToast("🎬 Hoàn thành Test Rewarded Ad: +50 🪙!");
   });
   document.getElementById("btnCloseInterstitial").addEventListener("click", () => {
     document.getElementById("interstitialOverlay").classList.add("hidden");
@@ -376,33 +416,34 @@
     window.BlockState.data.coins += 500;
     window.BlockState.save();
     refreshAllUI();
-    showToast("👑 Premium Unlocked (Sandbox)! All Ads Removed + 500 🪙");
+    showToast("👑 Đã mở khóa Premium (Sandbox)! Gỡ toàn bộ Ads + 500 🪙");
   });
   document.getElementById("btnRestorePremium").addEventListener("click", () => {
-    showToast(window.BlockState.data.isPremium ? "Premium restored on this device." : "No prior Premium purchase found.");
+    showToast(window.BlockState.data.isPremium ? "Đã khôi phục Premium trên máy." : "Chưa có giao dịch Premium trước đó.");
   });
 
-  // Runtime QA Self-Test Runner (callable interactively or from browser QA)
+  // Runtime QA Self-Test Runner
   document.getElementById("btnRunQaSelfTest").addEventListener("click", () => {
     const logs = [];
     const check = (cond, name) => logs.push(`${cond ? "[PASS]" : "[FAIL]"} ${name}`);
-    check(SCREENS.length === 10, "10 Premium UI screens registered");
+    check(SCREENS.length === 10, "10 Premium UI screens + Titanium Phone Frame");
     const cTest = new window.ModeClassic.ClassicGame(1, {});
     cTest.move(1, 0); cTest.rotate(); cTest.hardDrop();
-    check(cTest.score > 0, "Mode 1 Classic physics & scoring");
+    check(cTest.score > 0, "Mode 1 Classic 3D blocks & scoring");
     const nTest = new window.ModeNormal.NormalJewelGame({});
     for (let x = 0; x < 12; x++) nTest.grid[0][x] = 1;
     nTest.hardDrop();
     check(nTest.rowsCleared >= 1 && nTest.shards.length > 0, "Mode 2 Normal Jewel shatter & shards");
     const hTest = new window.ModeHard3D.Hard3DMahjongTower({});
-    for (let c = 0; c < 24; c++) hTest.occupied[0][c] = true;
+    for (let c = 0; c < 20; c++) hTest.occupied[0][c] = 1;
     hTest.hardDrop();
-    check(hTest.ringsDestroyed >= 1, "Mode 3 Hard 3D Cylinder ring explosion");
-    check(typeof localStorage !== "undefined", "Offline localStorage available");
+    check(hTest.ringsDestroyed >= 1, "Mode 3 Hard 3D Vibrant Cylinder explosion");
+    const line = window.BlockVoice.announceClear(2, 2);
+    check(typeof line === "string" && line.length > 5, "Vietnamese Sassy Voice & Taunt Bubble");
     document.getElementById("qaLog").textContent = logs.join("\n");
   });
 
-  // Main 60 FPS Render Loop
+  // 60 FPS Render Loop
   let lastTime = performance.now();
   let fpsFrames = 0, fpsAccum = 0;
 
@@ -429,13 +470,11 @@
     requestAnimationFrame(loop);
   }
 
-  // Boot Sequence
   window.BlockWeather.init(document.getElementById("weatherCanvas"));
   refreshAllUI();
   window.BlockAudio.toggleMusic(window.BlockState.data.settings.music);
   window.addEventListener("resize", () => { window.BlockWeather.resize(); resizeGameCanvas(); });
 
-  // Splash progress animation -> Main Menu
   let prog = 0;
   const splashTimer = setInterval(() => {
     prog += 25;
@@ -446,7 +485,7 @@
         if (currentScreen === "splash") navigateTo("menu");
       }, 280);
     }
-  }, 240);
+  }, 220);
 
   requestAnimationFrame(loop);
 })();

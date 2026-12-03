@@ -225,18 +225,62 @@ window.ModeClassic = (function () {
 
     drawTile(ctx, x, y, size, kind, alpha) {
       const [c1, c2] = COLORS[kind] || ["#94a3b8", "#475569"];
+      const bev = Math.max(3, size * 0.18);
       ctx.save();
       ctx.globalAlpha = alpha !== undefined ? alpha : 1;
+
+      // 3D drop shadow under raised block
+      if (alpha === undefined || alpha >= 0.9) {
+        ctx.fillStyle = "rgba(0,0,0,0.38)";
+        ctx.beginPath();
+        ctx.roundRect(x + 2.5, y + 3.5, size - 2, size - 2, 5);
+        ctx.fill();
+      }
+
+      // Main vibrant 3D block body
       const g = ctx.createLinearGradient(x, y, x + size, y + size);
       g.addColorStop(0, c1);
       g.addColorStop(1, c2);
       ctx.fillStyle = g;
       ctx.beginPath();
-      ctx.roundRect(x + 1.5, y + 1.5, size - 3, size - 3, 5);
+      ctx.roundRect(x + 1, y + 1, size - 2, size - 2, 5);
       ctx.fill();
-      // Bevel specular top highlight
-      ctx.fillStyle = "rgba(255,255,255,0.35)";
-      ctx.fillRect(x + 4, y + 3, size - 8, 3);
+
+      // Top glossy 3D beveled facet
+      ctx.fillStyle = "rgba(255,255,255,0.44)";
+      ctx.beginPath();
+      ctx.moveTo(x + 3, y + 2);
+      ctx.lineTo(x + size - 3, y + 2);
+      ctx.lineTo(x + size - bev, y + bev);
+      ctx.lineTo(x + bev, y + bev);
+      ctx.closePath();
+      ctx.fill();
+
+      // Left subtle highlight bevel
+      ctx.fillStyle = "rgba(255,255,255,0.22)";
+      ctx.beginPath();
+      ctx.moveTo(x + 2, y + 3);
+      ctx.lineTo(x + bev, y + bev);
+      ctx.lineTo(x + bev, y + size - bev);
+      ctx.lineTo(x + 2, y + size - 3);
+      ctx.closePath();
+      ctx.fill();
+
+      // Bottom & right extruded dark bevel lip
+      ctx.fillStyle = "rgba(0,0,0,0.34)";
+      ctx.beginPath();
+      ctx.moveTo(x + 3, y + size - 1.5);
+      ctx.lineTo(x + bev, y + size - bev);
+      ctx.lineTo(x + size - bev, y + size - bev);
+      ctx.lineTo(x + size - 3, y + size - 1.5);
+      ctx.closePath();
+      ctx.fill();
+
+      // Specular inner gem glint
+      ctx.fillStyle = "rgba(255,255,255,0.65)";
+      ctx.beginPath();
+      ctx.arc(x + bev + 2.5, y + bev + 2.5, Math.max(1.5, size * 0.08), 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
     }
 
