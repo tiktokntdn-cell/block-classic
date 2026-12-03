@@ -67,13 +67,12 @@ namespace BlockClassic.Tests
             AssertTrue(easy.TryHold(), "Classic hold slot swaps active piece");
             AssertTrue(!easy.TryHold(), "Classic prevents double-hold in same turn");
 
-            // Fill bottom row except 1 cell and force clear
+            // Fill bottom row completely and verify 1 row = 1 point!
             ClassicBoardLogic board = new ClassicBoardLogic(10, 20, 7);
             board.StartNewGame(ClassicDifficulty.Normal);
             for (int x = 0; x < 10; x++) board.Grid[x, 0] = 1;
-            board.Grid[board.ActiveX, 0] = 0;
             ClassicLockResult res = board.HardDrop();
-            AssertTrue(res != null && board.Score > 0, "Classic hard drop awards score and locks piece");
+            AssertTrue(res != null && board.Score == 1, "Classic awards exact 1 point per 1 cleared row");
         }
 
         private static void TestMode2NormalJewelCascade()
@@ -115,7 +114,7 @@ namespace BlockClassic.Tests
             HardDropResult explode = cyl.HardDrop();
             AssertTrue(explode.RingsDestroyed >= 2, "Hard cylinder triggers multi-ring chain explosion");
             AssertTrue(explode.Explosions[0].DetonatedTiles.Count == 24, "Each detonated ring releases all 24 3D Mahjong tiles");
-            AssertTrue(cyl.TotalRingsDestroyed >= 2 && cyl.Score >= 1500, "Hard cylinder scores chain ring explosions accurately");
+            AssertTrue(cyl.TotalRingsDestroyed >= 2 && cyl.Score == cyl.TotalRingsDestroyed, "Hard cylinder scores exact 1 point per 1 destroyed ring");
 
             // Test leftover upper block dropping into empty lower slot after upper ring clears -> triggers chain ring clear!
             HardCylinderLogic cascadeCyl = new HardCylinderLogic(24, 16, 303);

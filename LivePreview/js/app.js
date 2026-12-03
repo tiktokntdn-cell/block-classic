@@ -204,13 +204,13 @@
     const unlockCb = (def) => showToast(`🏆 Thành tích: ${def.title} (+${def.reward} 🪙)`);
     if (clearedNow > 0) window.BlockState.unlockAchievement("first_clear", unlockCb);
     if (mode === "classic") {
-      if (score >= 5000) window.BlockState.unlockAchievement("classic_5k", unlockCb);
-      if (window.BlockState.data.settings.classicDifficulty === 2 && score >= 3000) {
+      if (score >= 15) window.BlockState.unlockAchievement("classic_5k", unlockCb);
+      if (window.BlockState.data.settings.classicDifficulty === 2 && score >= 10) {
         window.BlockState.unlockAchievement("classic_hard_master", unlockCb);
       }
     } else if (mode === "normal") {
       if (combo >= 3) window.BlockState.unlockAchievement("normal_cascade_3", unlockCb);
-      if (score >= 10000) window.BlockState.unlockAchievement("normal_10k", unlockCb);
+      if (score >= 20) window.BlockState.unlockAchievement("normal_10k", unlockCb);
     } else if (mode === "hard") {
       if (clearedNow >= 1) window.BlockState.unlockAchievement("hard_first_ring", unlockCb);
       if (clearedNow >= 2) window.BlockState.unlockAchievement("hard_chain_rings", unlockCb);
@@ -465,16 +465,17 @@
     const check = (cond, name) => logs.push(`${cond ? "[PASS]" : "[FAIL]"} ${name}`);
     check(SCREENS.length === 10, "10 Premium UI screens + Titanium Phone Frame");
     const cTest = new window.ModeClassic.ClassicGame(1, {});
-    cTest.move(1, 0); cTest.rotate(); cTest.hardDrop();
-    check(cTest.score > 0, "Mode 1 Classic 3D blocks & scoring");
+    for (let x = 0; x < 10; x++) cTest.grid[0][x] = 1;
+    cTest.hardDrop();
+    check(cTest.score === 1, "Mode 1 Classic 1 row = 1 point & cascade drop");
     const nTest = new window.ModeNormal.NormalJewelGame({});
     for (let x = 0; x < 14; x++) nTest.grid[0][x] = 1;
     nTest.hardDrop();
-    check(nTest.rowsCleared >= 1 && nTest.shards.length > 0, "Mode 2 Normal 14-col Jewel shatter & shards");
+    check(nTest.score === nTest.rowsCleared && nTest.rowsCleared >= 1, "Mode 2 Normal 1 row = 1 point & jewel shards");
     const hTest = new window.ModeHard3D.Hard3DMahjongTower({});
     for (let c = 0; c < window.ModeHard3D.COLS; c++) hTest.occupied[0][c] = 1;
     hTest.hardDrop();
-    check(hTest.ringsDestroyed >= 1, "Mode 3 Hard 3D WebGL Cylinder explosion");
+    check(hTest.score === hTest.ringsDestroyed && hTest.ringsDestroyed >= 1, "Mode 3 Hard 3D 1 ring = 1 point & WebGL explosion");
     const line = window.BlockVoice.announceClear(2, 2);
     check(typeof line === "string" && line.length > 5, "Vietnamese Sassy Voice & Taunt Bubble");
     document.getElementById("qaLog").textContent = logs.join("\n");

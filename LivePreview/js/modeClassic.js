@@ -48,6 +48,8 @@ window.ModeClassic = (function () {
       this.canHold = true;
       this.particles = [];
       this.flashRows = [];
+      this.popups = [];
+      this.fallOffsets = Array.from({ length: H }, () => Array(W).fill(0));
       this.fallTimer = 0;
       this.riseTimer = 0;
       this.dangerWarned = false;
@@ -220,13 +222,15 @@ window.ModeClassic = (function () {
         chain++;
         totalCleared += full.length;
         for (const r of full) {
+          this.flashRows.push({ y: r, life: 0.42, maxLife: 0.42 });
           for (let x = 0; x < W; x++) {
             const col = COLORS[this.grid[r][x]] ? COLORS[this.grid[r][x]][0] : "#38bdf8";
-            for (let p = 0; p < 5; p++) {
+            for (let p = 0; p < 7; p++) {
               this.particles.push({
                 gx: x + 0.5, gy: r + 0.5,
-                vx: (Math.random() - 0.5) * 9, vy: 2 + Math.random() * 6,
-                color: col, life: 0.75 + Math.random() * 0.35, size: 3 + Math.random() * 4
+                vx: (Math.random() - 0.5) * 11, vy: 2.5 + Math.random() * 7.5,
+                rot: Math.random() * 6, vrot: (Math.random() - 0.5) * 14,
+                color: col, life: 0.72 + Math.random() * 0.35, size: 3.5 + Math.random() * 4.5
               });
             }
           }
@@ -236,14 +240,16 @@ window.ModeClassic = (function () {
         while (remaining.length < H) remaining.push(Array(W).fill(0));
         this.grid = remaining;
 
-        // Drop all remaining leftover blocks above empty cells straight down column-by-column
+        // Drop all remaining leftover blocks above empty cells down smoothly WITH visible drop animation!
         for (let x = 0; x < W; x++) {
           let writeY = 0;
           for (let readY = 0; readY < H; readY++) {
             if (this.grid[readY][x] !== 0) {
               if (writeY !== readY) {
+                const dist = readY - writeY;
                 this.grid[writeY][x] = this.grid[readY][x];
                 this.grid[readY][x] = 0;
+                this.fallOffsets[writeY][x] = Math.max(this.fallOffsets[writeY][x], dist + full.length * 0.5);
               }
               writeY++;
             }
@@ -253,20 +259,19 @@ window.ModeClassic = (function () {
 
       if (totalCleared > 0) {
         this.combo += chain;
-        const basePts = [0, 100, 300, 500, 800][Math.min(totalCleared, 4)];
-        const mult = this.difficulty === 2 ? 2 : 1;
-        this.score += basePts * this.level * mult + (this.combo - 1) * 50;
+        // 1 cleared row = 1 point, 2 rows = 2 points!
+        this.score += totalCleared;
         this.lines += totalCleared;
-        this.level = 1 + Math.floor(this.lines / 10);
+        this.level = 1 + Math.floor(this.lines / 5);
+        this.popups.push({ text: `+${totalCleared} điểm`, x: W / 2, y: Math.min(H - 2, this.py + 1), life: 1.0 });
 
         if (window.BlockAudio) window.BlockAudio.playBreak(this.combo);
         if (this.cb.onCombo && (totalCleared >= 2 || this.combo >= 2)) {
-          this.cb.onCombo(totalCleared >= 4 ? "TETRIS!" : `COMBO x${this.combo}!`);
+          this.cb.onCombo(totalCleared >= 4 ? `+${totalCleared} TETRIS!` : `+${totalCleared} COMBO x${this.combo}!`);
         }
         if (this.cb.onProgress) this.cb.onProgress(this.score, this.lines, this.level, this.combo, totalCleared);
       } else {
         this.combo = 0;
-        this.score += bonus || 10;
         if (this.cb.onProgress) this.cb.onProgress(this.score, this.lines, this.level, 0, 0);
       }
 
@@ -275,10 +280,24 @@ window.ModeClassic = (function () {
     }
 
     update(dt) {
+      // Smooth gravity drop animation for leftover upper blocks falling into empty spaces
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          if (this.fallOffsets[y][x] > 0.001) {
+            this.fallOffsets[y][x] = Math.max(0, this.fallOffsets[y][x] - dt * 16.5);
+          }
+        }
+      }
+      for (const f of this.flashRows) f.life -= dt;
+      this.flashRows = this.flashRows.filter(f => f.life > 0);
+      for (const p of this.popups) { p.y += 2.2 * dt; p.life -= dt; }
+      this.popups = this.popups.filter(p => p.life > 0);
+
       for (const p of this.particles) {
         p.gx += p.vx * dt;
         p.gy += p.vy * dt;
-        p.vy -= 18 * dt;
+        p.vy -= 20 * dt;
+        p.rot = (p.rot || 0) + (p.vrot || 6) * dt;
         p.life -= dt;
       }
       this.particles = this.particles.filter(p => p.life > 0);
@@ -376,13 +395,33 @@ window.ModeClassic = (function () {
         ctx.beginPath(); ctx.moveTo(ox, oy + y * cell); ctx.lineTo(ox + cell * W, oy + y * cell); ctx.stroke();
       }
 
-      // Placed grid
+      // Placed grid (with smooth animated drop for leftover upper blocks!)
       for (let y = 0; y < H; y++) {
         for (let x = 0; x < W; x++) {
           if (this.grid[y][x]) {
-            this.drawTile(ctx, ox + x * cell, oy + (H - 1 - y) * cell, cell, this.grid[y][x], 1);
+            const drawY = y + this.fallOffsets[y][x];
+            this.drawTile(ctx, ox + x * cell, oy + (H - 1 - drawY) * cell, cell, this.grid[y][x], 1);
           }
         }
+      }
+
+      // Row-clear laser flash beam VFX
+      for (const f of this.flashRows) {
+        const a = Math.max(0, f.life / f.maxLife);
+        const ry = oy + (H - 1 - f.y) * cell;
+        ctx.save();
+        ctx.globalAlpha = a;
+        const grad = ctx.createLinearGradient(ox, ry, ox + cell * W, ry);
+        grad.addColorStop(0, "rgba(56,189,248,0)");
+        grad.addColorStop(0.25, "rgba(255,255,255,0.95)");
+        grad.addColorStop(0.5, "rgba(253,224,71,1)");
+        grad.addColorStop(0.75, "rgba(255,255,255,0.95)");
+        grad.addColorStop(1, "rgba(168,85,247,0)");
+        ctx.fillStyle = grad;
+        ctx.shadowColor = "#fde047";
+        ctx.shadowBlur = 18;
+        ctx.fillRect(ox, ry - 2, cell * W, cell + 4);
+        ctx.restore();
       }
 
       // Ghost piece
@@ -397,11 +436,26 @@ window.ModeClassic = (function () {
         }
       }
 
-      // Particles
+      // Tumbling shatter particles
       for (const p of this.particles) {
+        ctx.save();
         ctx.globalAlpha = Math.max(0, p.life);
+        ctx.translate(ox + p.gx * cell, oy + (H - p.gy) * cell);
+        ctx.rotate(p.rot || 0);
+        ctx.shadowColor = p.color;
+        ctx.shadowBlur = 8;
         ctx.fillStyle = p.color;
-        ctx.fillRect(ox + p.gx * cell, oy + (H - p.gy) * cell, p.size, p.size);
+        ctx.fillRect(-p.size * 0.5, -p.size * 0.5, p.size, p.size);
+        ctx.restore();
+      }
+
+      // Floating +1 / +2 score popups
+      ctx.font = "700 18px 'Plus Jakarta Sans', sans-serif";
+      ctx.textAlign = "center";
+      for (const p of this.popups) {
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.fillStyle = "#fde047";
+        ctx.fillText(p.text, ox + p.x * cell, oy + (H - p.y) * cell);
       }
       ctx.globalAlpha = 1;
     }

@@ -631,16 +631,16 @@ window.ModeHard3D = (function () {
           }
         }
 
-        const pts = totalRingsCleared * 600 * this.level;
+        // 1 destroyed 360° ring = 1 point, 2 rings = 2 points!
+        const pts = totalRingsCleared;
         this.score += pts;
         this.ringsDestroyed += totalRingsCleared;
-        this.level = 1 + Math.floor(this.ringsDestroyed / 4);
+        this.level = 1 + Math.floor(this.ringsDestroyed / 3);
         if (this.cb.onCombo) {
-          this.cb.onCombo(totalRingsCleared >= 2 ? `NỔ THÁP x${totalRingsCleared}!` : `VỠ VÒNG 3D! +${pts}`);
+          this.cb.onCombo(totalRingsCleared >= 2 ? `NỔ THÁP +${pts} ĐIỂM!` : `VỠ VÒNG +1 ĐIỂM!`);
         }
         if (this.cb.onProgress) this.cb.onProgress(this.score, this.ringsDestroyed, this.level, totalRingsCleared, totalRingsCleared);
       } else {
-        this.score += 40;
         if (window.BlockAudio) window.BlockAudio.playLand();
         if (this.cb.onProgress) this.cb.onProgress(this.score, this.ringsDestroyed, this.level, 0, 0);
       }
@@ -652,14 +652,14 @@ window.ModeHard3D = (function () {
       this.towerYaw += (this.targetYaw - this.towerYaw) * Math.min(1, dt * 11);
       if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 2.6);
 
-      // Animate leftover upper blocks smoothly dropping down & smooth upward bottom-ring heave
+      // Animate leftover upper blocks smoothly dropping down (slower, clearly visible!) & smooth upward bottom-ring heave
       if (this.riseVisualOffset < -0.001) {
         this.riseVisualOffset = Math.min(0, this.riseVisualOffset + dt * 4.2);
       }
       for (let r = 0; r < RINGS; r++) {
         for (let c = 0; c < COLS; c++) {
           if (this.fallOffsets[r][c] > 0.001) {
-            this.fallOffsets[r][c] = Math.max(0, this.fallOffsets[r][c] - dt * 14.0);
+            this.fallOffsets[r][c] = Math.max(0, this.fallOffsets[r][c] - dt * 6.8);
           }
         }
       }

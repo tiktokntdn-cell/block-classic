@@ -223,22 +223,19 @@ namespace BlockClassic.Modes.Classic
             result.LinesCleared = fullRows.Count;
             result.ClearedRowIndices = fullRows;
 
-            int linePoints = 0;
+            int linePoints = fullRows.Count; // 1 cleared row = 1 point, 2 rows = 2 points
             if (fullRows.Count > 0)
             {
                 Combo++;
-                int[] basePts = new int[] { 0, 100, 300, 500, 800 };
-                int diffMult = (Difficulty == ClassicDifficulty.Hard) ? 2 : 1;
-                linePoints = basePts[Math.Min(fullRows.Count, 4)] * Level * diffMult + (Combo - 1) * 50 * Level;
                 TotalLines += fullRows.Count;
-                Level = 1 + (TotalLines / 10);
+                Level = 1 + (TotalLines / 5);
             }
             else
             {
                 Combo = 0;
             }
 
-            result.PointsEarned = linePoints + dropBonus;
+            result.PointsEarned = linePoints;
             Score += result.PointsEarned;
             CanHoldThisTurn = true;
 

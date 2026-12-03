@@ -22,7 +22,9 @@ window.ModeNormal = (function () {
       this.level = 1;
       this.gameOver = false;
       this.shards = [];
+      this.flashRows = [];
       this.popups = [];
+      this.fallOffsets = Array.from({ length: H }, () => Array(W).fill(0));
       this.fallTimer = 0;
       this.riseTimer = 0;
       this.screenPulse = 0;
@@ -190,12 +192,13 @@ window.ModeNormal = (function () {
         chain++;
         clearedNow += full.length;
         for (const r of full) {
+          this.flashRows.push({ y: r, life: 0.44, maxLife: 0.44 });
           for (let x = 0; x < W; x++) {
             this.emitJewelShatter(x, r, this.grid[r][x]);
           }
         }
 
-        // Collapse cleared rows AND drop ALL leftover upper jewels down into any empty spaces below!
+        // Collapse cleared rows AND drop ALL leftover upper jewels down smoothly with visible animation!
         const nextGrid = this.grid.filter((_, idx) => !full.includes(idx));
         while (nextGrid.length < H) nextGrid.push(Array(W).fill(0));
         this.grid = nextGrid;
@@ -205,15 +208,18 @@ window.ModeNormal = (function () {
           for (let readY = 0; readY < H; readY++) {
             if (this.grid[readY][x] !== 0) {
               if (writeY !== readY) {
+                const dist = readY - writeY;
                 this.grid[writeY][x] = this.grid[readY][x];
                 this.grid[readY][x] = 0;
+                this.fallOffsets[writeY][x] = Math.max(this.fallOffsets[writeY][x], dist + full.length * 0.5);
               }
               writeY++;
             }
           }
         }
 
-        const pts = full.length * 200 * chain;
+        // 1 cleared row = 1 point!
+        const pts = full.length;
         this.score += pts;
         this.popups.push({ text: `+${pts}`, x: W / 2, y: full[0] + 1, life: 1.0 });
         const stepIdx = chain;
@@ -223,11 +229,9 @@ window.ModeNormal = (function () {
       if (chain > 0) {
         this.cascades += chain;
         this.rowsCleared += clearedNow;
-        this.level = 1 + Math.floor(this.rowsCleared / 8);
+        this.level = 1 + Math.floor(this.rowsCleared / 5);
         this.screenPulse = Math.min(1, 0.35 * chain);
-        if (this.cb.onCombo) this.cb.onCombo(chain >= 2 ? `JEWEL CHAIN x${chain}!` : `SHATTER +${clearedNow}!`);
-      } else {
-        this.score += 25;
+        if (this.cb.onCombo) this.cb.onCombo(chain >= 2 ? `COMBO x${chain}! (+${clearedNow})` : `VỠ HÀNG +${clearedNow}!`);
       }
 
       if (this.cb.onProgress) this.cb.onProgress(this.score, this.rowsCleared, this.level, chain, clearedNow);
@@ -236,6 +240,15 @@ window.ModeNormal = (function () {
 
     update(dt) {
       if (this.screenPulse > 0) this.screenPulse = Math.max(0, this.screenPulse - dt * 3.5);
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          if (this.fallOffsets[y][x] > 0.001) {
+            this.fallOffsets[y][x] = Math.max(0, this.fallOffsets[y][x] - dt * 16.5);
+          }
+        }
+      }
+      for (const f of this.flashRows) f.life -= dt;
+      this.flashRows = this.flashRows.filter(f => f.life > 0);
       for (const s of this.shards) {
         s.x += s.vx * dt;
         s.y += s.vy * dt;
@@ -336,13 +349,33 @@ window.ModeNormal = (function () {
         ctx.fillRect(ox + x * cell, oy, cell, cell * H);
       }
 
-      // Placed multi-tier glossy jewel cliffs
+      // Placed multi-tier glossy jewel cliffs (with smooth leftover-block gravity animation!)
       for (let y = 0; y < H; y++) {
         for (let x = 0; x < W; x++) {
           if (this.grid[y][x]) {
-            this.drawGlossyJewel(ctx, ox + x * cell, oy + (H - 1 - y) * cell, cell, this.grid[y][x], 1);
+            const drawY = y + this.fallOffsets[y][x];
+            this.drawGlossyJewel(ctx, ox + x * cell, oy + (H - 1 - drawY) * cell, cell, this.grid[y][x], 1);
           }
         }
+      }
+
+      // Luminous row-clear flash beam VFX
+      for (const f of this.flashRows) {
+        const a = Math.max(0, f.life / f.maxLife);
+        const ry = oy + (H - 1 - f.y) * cell;
+        ctx.save();
+        ctx.globalAlpha = a;
+        const grad = ctx.createLinearGradient(ox, ry, ox + cell * W, ry);
+        grad.addColorStop(0, "rgba(245,158,11,0)");
+        grad.addColorStop(0.2, "rgba(255,255,255,0.95)");
+        grad.addColorStop(0.5, "rgba(253,224,71,1)");
+        grad.addColorStop(0.8, "rgba(255,255,255,0.95)");
+        grad.addColorStop(1, "rgba(236,72,153,0)");
+        ctx.fillStyle = grad;
+        ctx.shadowColor = "#f59e0b";
+        ctx.shadowBlur = 20;
+        ctx.fillRect(ox, ry - 2, cell * W, cell + 4);
+        ctx.restore();
       }
 
       // Active piece + ghost landing guide
@@ -376,7 +409,7 @@ window.ModeNormal = (function () {
       }
 
       // Floating score popups
-      ctx.font = "800 18px 'Be Vietnam Pro', sans-serif";
+      ctx.font = "700 18px 'Plus Jakarta Sans', sans-serif";
       ctx.textAlign = "center";
       for (const p of this.popups) {
         ctx.globalAlpha = Math.max(0, p.life);

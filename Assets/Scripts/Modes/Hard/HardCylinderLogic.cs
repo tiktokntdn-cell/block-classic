@@ -280,7 +280,7 @@ namespace BlockClassic.Modes.Hard
                     {
                         RingIndex = ringIdx,
                         ChainOrder = chainOrder,
-                        PointsEarned = 500 * chainOrder * TowerLevel
+                        PointsEarned = 1 // 1 cleared ring = 1 point
                     };
                     for (int c = 0; c < Columns; c++)
                     {
@@ -307,7 +307,7 @@ namespace BlockClassic.Modes.Hard
                 EnsureMinimumTowerDepth();
             }
 
-            Score += result.TotalPointsEarned + 40;
+            Score += result.TotalPointsEarned;
 
             if (!SpawnNext())
             {

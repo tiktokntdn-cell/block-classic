@@ -11,16 +11,16 @@ window.BlockState = (function () {
   ];
 
   const ACHIEVEMENTS = [
-    { id: "first_clear", title: "First Break", desc: "Clear your first line or 3D tower ring.", reward: 50 },
-    { id: "classic_5k", title: "Classic Architect", desc: "Reach 5,000 points in Classic Mode.", reward: 100 },
-    { id: "classic_hard_master", title: "Speed Demon", desc: "Score 3,000+ in Classic Hard difficulty.", reward: 150 },
-    { id: "normal_cascade_3", title: "Jewel Chain x3", desc: "Trigger a 3x cascade combo in Normal Jewel Mode.", reward: 120 },
-    { id: "normal_10k", title: "Gemstone Tycoon", desc: "Reach 10,000 points in Normal Jewel Mode.", reward: 200 },
-    { id: "hard_first_ring", title: "Ring Shatterer", desc: "Destroy your first full 360° Mahjong ring in Hard 3D.", reward: 150 },
-    { id: "hard_chain_rings", title: "Towerquake", desc: "Destroy 2+ Mahjong rings in one explosion (+Jade Temple).", reward: 250, unlockTheme: "jade_temple" },
-    { id: "hard_10_rings", title: "Jade Grandmaster", desc: "Destroy 10 total 3D Mahjong rings.", reward: 300 },
-    { id: "weather_sync", title: "Storm Chaser", desc: "Synchronize live Open-Meteo real-time weather.", reward: 75 },
-    { id: "veteran_10", title: "Dedicated Player", desc: "Complete 10 game sessions.", reward: 200 }
+    { id: "first_clear", title: "Phá Gạch Đầu Tiên", desc: "Xóa hàng hoặc phá vòng 3D đầu tiên (1 hàng = 1 điểm).", reward: 50 },
+    { id: "classic_5k", title: "Cao Thủ Classic", desc: "Đạt 15 điểm (xóa 15 hàng) ở chế độ Classic.", reward: 100 },
+    { id: "classic_hard_master", title: "Tốc Độ Ánh Sáng", desc: "Đạt 10 điểm ở Classic độ khó Hard.", reward: 150 },
+    { id: "normal_cascade_3", title: "Chuỗi Đá Quý x3", desc: "Tạo chuỗi combo x3 liên hoàn ở chế độ Normal.", reward: 120 },
+    { id: "normal_10k", title: "Vua Đá Quý", desc: "Đạt 20 điểm ở chế độ Normal Jewel.", reward: 200 },
+    { id: "hard_first_ring", title: "Phá Vòng 3D", desc: "Phá hủy vòng trụ 3D 360° đầu tiên ở Hard 3D.", reward: 150 },
+    { id: "hard_chain_rings", title: "Động Đất Tháp 3D", desc: "Phá 2+ vòng cùng lúc (+Chủ đề Jade Temple).", reward: 250, unlockTheme: "jade_temple" },
+    { id: "hard_10_rings", title: "Bậc Thầy Tháp 3D", desc: "Phá tổng cộng 10 vòng trụ 3D.", reward: 300 },
+    { id: "weather_sync", title: "Thợ Săn Thời Tiết", desc: "Đồng bộ thời tiết thực tế từ Open-Meteo.", reward: 75 },
+    { id: "veteran_10", title: "Chiến Binh Bền Bỉ", desc: "Hoàn thành 10 ván chơi.", reward: 200 }
   ];
 
   function defaultData() {

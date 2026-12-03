@@ -227,7 +227,7 @@ namespace BlockClassic.Modes.Normal
                 CollapseClearedRows(fullRows);
                 SettleUnsupportedJewels();
 
-                evt.PointsForStep = fullRows.Count * 200 * cascadeStep;
+                evt.PointsForStep = fullRows.Count; // 1 cleared row = 1 point
                 result.TotalRowsCleared += fullRows.Count;
                 result.TotalPointsEarned += evt.PointsForStep;
                 result.Cascades.Add(evt);
@@ -241,7 +241,7 @@ namespace BlockClassic.Modes.Normal
                 if (cascadeStep > HighestChain) HighestChain = cascadeStep;
             }
 
-            Score += result.TotalPointsEarned + 25;
+            Score += result.TotalPointsEarned;
 
             if (!SpawnNext())
             {
