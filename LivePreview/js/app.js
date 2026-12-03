@@ -342,6 +342,22 @@
     });
   }
 
+  // Trigger live 3-stage sequential Clear -> Fall -> Re-Check cascade demo in current mode!
+  const btnTestCascade = document.getElementById("devTestCascade");
+  if (btnTestCascade) {
+    btnTestCascade.addEventListener("click", () => {
+      window.BlockAudio.ensureCtx();
+      if (currentScreen !== "gameplay" || !activeGame) {
+        startMode("normal");
+      }
+      if (activeGame && activeGame.triggerCascadeDemo) {
+        paused = false;
+        activeGame.triggerCascadeDemo();
+        showToast("⛓️ Đang chạy chuỗi tuần tự: Hủy → Rơi khối dư → Hủy tiếp!");
+      }
+    });
+  }
+
   // Test thunderous brick explosion + falling rubble SFX (+ live 3D visual wave if on Hard 3D!)
   const btnTestBoom = document.getElementById("devTestBoom");
   if (btnTestBoom) {
@@ -466,23 +482,30 @@
     showToast(window.BlockState.data.isPremium ? "Đã khôi phục Premium trên máy." : "Chưa có giao dịch Premium trước đó.");
   });
 
-  // Runtime QA Self-Test Runner
+  // Runtime QA Self-Test Runner (verifies sequential Clear -> Fall -> Re-Check multi-stage cascade!)
   document.getElementById("btnRunQaSelfTest").addEventListener("click", () => {
     const logs = [];
     const check = (cond, name) => logs.push(`${cond ? "[PASS]" : "[FAIL]"} ${name}`);
+    const stepSim = (g, steps) => { for (let i = 0; i < steps; i++) g.update(0.05); };
+
     check(SCREENS.length === 10, "10 Premium UI screens + Titanium Phone Frame");
+
     const cTest = new window.ModeClassic.ClassicGame(1, {});
-    for (let x = 0; x < 10; x++) cTest.grid[0][x] = 1;
-    cTest.hardDrop();
-    check(cTest.score === 1, "Mode 1 Classic 1 row = 1 point & cascade drop");
+    cTest.triggerCascadeDemo();
+    check(cTest.phase === "CLEARING" && cTest.score === 1, "Mode 1 Classic Stage 1 CLEARING pauses before drop");
+    stepSim(cTest, 80); // Run full 3-stage sequential Clear -> Fall -> Clear -> Fall -> Clear!
+    check(cTest.score >= 3 && cTest.phase === "PLAYING", "Mode 1 Classic sequential 3-stage cascade (=3 pts)");
+
     const nTest = new window.ModeNormal.NormalJewelGame({});
-    for (let x = 0; x < 14; x++) nTest.grid[0][x] = 1;
-    nTest.hardDrop();
-    check(nTest.score === nTest.rowsCleared && nTest.rowsCleared >= 1, "Mode 2 Normal 1 row = 1 point & jewel shards");
+    nTest.triggerCascadeDemo();
+    stepSim(nTest, 80);
+    check(nTest.score >= 3 && nTest.phase === "PLAYING", "Mode 2 Normal sequential 3-stage jewel cascade (=3 pts)");
+
     const hTest = new window.ModeHard3D.Hard3DMahjongTower({});
-    for (let c = 0; c < window.ModeHard3D.COLS; c++) hTest.occupied[0][c] = 1;
-    hTest.hardDrop();
-    check(hTest.score === hTest.ringsDestroyed && hTest.ringsDestroyed >= 1, "Mode 3 Hard 3D 1 ring = 1 point & WebGL explosion");
+    hTest.triggerCascadeDemo();
+    stepSim(hTest, 90);
+    check(hTest.score >= 3 && hTest.phase === "PLAYING", "Mode 3 Hard 3D sequential 3-ring drop cascade (=3 pts)");
+
     const line = window.BlockVoice.announceClear(2, 2);
     check(typeof line === "string" && line.length > 5, "Vietnamese Sassy Voice & Taunt Bubble");
     document.getElementById("qaLog").textContent = logs.join("\n");

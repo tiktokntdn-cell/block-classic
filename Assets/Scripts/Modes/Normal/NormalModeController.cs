@@ -52,6 +52,18 @@ namespace BlockClassic.Modes.Normal
         {
             if (res == null) return;
 
+            if (res.Cascades.Count > 0)
+            {
+                StartCoroutine(PlaySequentialCascadeSteps(res));
+            }
+            else
+            {
+                FinalizeDropStep(res);
+            }
+        }
+
+        private System.Collections.IEnumerator PlaySequentialCascadeSteps(NormalDropResult res)
+        {
             for (int c = 0; c < res.Cascades.Count; c++)
             {
                 JewelShatterEvent evt = res.Cascades[c];
@@ -68,8 +80,16 @@ namespace BlockClassic.Modes.Normal
                         ShardVfx.EmitBurst(pos, ToUnityColor(evt.ShatteredColors[i]), 8);
                     }
                 }
+
+                // Wait for row clear flash + gravity drop of leftover upper blocks before next stage clears
+                yield return new WaitForSecondsRealtime(0.35f);
             }
 
+            FinalizeDropStep(res);
+        }
+
+        private void FinalizeDropStep(NormalDropResult res)
+        {
             if (res.CascadeDepth > 0 && GameManager.Instance != null)
             {
                 GameManager.Instance.Save.Data.TotalNormalCascades += res.CascadeDepth;

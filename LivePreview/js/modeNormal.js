@@ -1,21 +1,24 @@
-// Mode 2: NORMAL (Jewel Cascade) — Directly recreated from reference video Normal.mp4
-// Features: 12x20 dark vertical-lined grid, multi-tier vibrant glossy beveled jewel cliffs & canyon valleys,
-// crystal shard shatter physics, glowing multi-stage cascade combos & floating score bursts!
+// Mode 2: NORMAL (Jewel Cascade) — Directly recreated from Normal.mp4 with REAL Sequential Cascade!
+// Step 1: CLEARING (0.30s) -> Completed jewel row(s) flash & shatter into sparkling crystal shards (+1 pt/row)
+// Step 2: FALLING (~0.35s) -> Leftover upper jewel blocks visibly accelerate downward into empty gaps below
+// Step 3: RE-CHECK -> If falling blocks complete another row below, repeat CLEARING -> FALLING step-by-step!
 window.ModeNormal = (function () {
   const W = 14, H = 22;
   const JEWELS = {
-    1: { top: "#7dd3fc", mid: "#0ea5e9", bot: "#0369a1", glow: "#38bdf8" }, // Cyan Sapphire
-    2: { top: "#fdba74", mid: "#f97316", bot: "#c2410c", glow: "#fb923c" }, // Amber Orange
-    3: { top: "#fde047", mid: "#eab308", bot: "#a16207", glow: "#facc15" }, // Imperial Gold
-    4: { top: "#86efac", mid: "#22c55e", bot: "#15803d", glow: "#4ade80" }, // Emerald Green
-    5: { top: "#d8b4fe", mid: "#a855f7", bot: "#6b21a8", glow: "#c084fc" }, // Amethyst Violet
-    6: { top: "#f9a8d4", mid: "#ec4899", bot: "#9d174d", glow: "#f472b6" }  // Ruby Magenta
+    1: { top: "#7dd3fc", mid: "#0ea5e9", bot: "#0369a1", glow: "#38bdf8" },
+    2: { top: "#fdba74", mid: "#f97316", bot: "#c2410c", glow: "#fb923c" },
+    3: { top: "#fde047", mid: "#eab308", bot: "#a16207", glow: "#facc15" },
+    4: { top: "#86efac", mid: "#22c55e", bot: "#15803d", glow: "#4ade80" },
+    5: { top: "#d8b4fe", mid: "#a855f7", bot: "#6b21a8", glow: "#c084fc" },
+    6: { top: "#f9a8d4", mid: "#ec4899", bot: "#9d174d", glow: "#f472b6" }
   };
 
   class NormalJewelGame {
     constructor(callbacks) {
       this.cb = callbacks || {};
       this.grid = Array.from({ length: H }, () => Array(W).fill(0));
+      this.fallOffsets = Array.from({ length: H }, () => Array(W).fill(0));
+      this.fallVels = Array.from({ length: H }, () => Array(W).fill(0));
       this.score = 0;
       this.cascades = 0;
       this.rowsCleared = 0;
@@ -24,11 +27,16 @@ window.ModeNormal = (function () {
       this.shards = [];
       this.flashRows = [];
       this.popups = [];
-      this.fallOffsets = Array.from({ length: H }, () => Array(W).fill(0));
       this.fallTimer = 0;
       this.riseTimer = 0;
       this.screenPulse = 0;
       this.dangerWarned = false;
+
+      // Sequential Cascade State Machine: "PLAYING" | "CLEARING" | "FALLING"
+      this.phase = "PLAYING";
+      this.phaseTimer = 0;
+      this.pendingClearRows = [];
+      this.chainStep = 0;
 
       this.buildMultiTierCanyon();
       this.nextShape = 1 + Math.floor(Math.random() * 7);
@@ -46,18 +54,22 @@ window.ModeNormal = (function () {
     }
 
     pushRisingRow() {
-      if (this.gameOver) return;
+      if (this.gameOver || this.phase !== "PLAYING") return;
       if (this.grid[H - 1].some(v => v !== 0)) {
         this.gameOver = true;
         if (this.cb.onGameOver) this.cb.onGameOver(this.score);
         return;
       }
       this.grid.pop();
+      this.fallOffsets.pop();
+      this.fallVels.pop();
       const gapStart = 2 + Math.floor(Math.random() * (W - 5));
       const leftCol = 1 + Math.floor(Math.random() * 6);
       const rightCol = 1 + ((leftCol + 2) % 6);
       const row = Array.from({ length: W }, (_, x) => (x === gapStart || x === gapStart + 1) ? 0 : (x < gapStart ? leftCol : rightCol));
       this.grid.unshift(row);
+      this.fallOffsets.unshift(Array(W).fill(0));
+      this.fallVels.unshift(Array(W).fill(0));
 
       if (!this.canPlace(this.shape, this.px, this.py, this.rot)) {
         if (this.canPlace(this.shape, this.px, this.py + 1, this.rot)) this.py++;
@@ -73,7 +85,6 @@ window.ModeNormal = (function () {
       }
     }
 
-    // Sculpt the signature multi-tier colorful jewel cliffs & valleys seen in Normal.mp4
     buildMultiTierCanyon() {
       const palette = [1, 4, 5, 2, 3, 6];
       const center = Math.floor(W / 2);
@@ -117,7 +128,7 @@ window.ModeNormal = (function () {
     }
 
     move(dx, dy) {
-      if (this.gameOver) return false;
+      if (this.gameOver || this.phase !== "PLAYING") return false;
       if (this.canPlace(this.shape, this.px + dx, this.py + dy, this.rot)) {
         this.px += dx;
         this.py += dy;
@@ -128,7 +139,7 @@ window.ModeNormal = (function () {
     }
 
     rotate() {
-      if (this.gameOver) return false;
+      if (this.gameOver || this.phase !== "PLAYING") return false;
       const nr = (this.rot + 1) % 4;
       for (const kx of [0, -1, 1, -2, 2]) {
         if (this.canPlace(this.shape, this.px + kx, this.py, nr)) {
@@ -142,7 +153,7 @@ window.ModeNormal = (function () {
     }
 
     hardDrop() {
-      if (this.gameOver) return;
+      if (this.gameOver || this.phase !== "PLAYING") return;
       while (this.canPlace(this.shape, this.px, this.py - 1, this.rot)) this.py--;
       this.lockAndCascade();
     }
@@ -159,17 +170,94 @@ window.ModeNormal = (function () {
         const ang = Math.random() * Math.PI * 2;
         const spd = 2.5 + Math.random() * 7.5;
         this.shards.push({
-          x: gx + 0.5,
-          y: gy + 0.5,
-          vx: Math.cos(ang) * spd,
-          vy: Math.sin(ang) * spd + 4.5,
-          rot: Math.random() * Math.PI,
-          vrot: (Math.random() - 0.5) * 14,
+          x: gx + 0.5, y: gy + 0.5,
+          vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd + 4.5,
+          rot: Math.random() * Math.PI, vrot: (Math.random() - 0.5) * 14,
           size: 4 + Math.random() * 5,
           color: i % 3 === 0 ? pal.top : pal.mid,
           glow: pal.glow,
-          life: 0.7 + Math.random() * 0.45
+          life: 0.72 + Math.random() * 0.45
         });
+      }
+    }
+
+    findFullRows() {
+      const full = [];
+      for (let y = 0; y < H; y++) {
+        if (this.grid[y].every(v => v !== 0)) full.push(y);
+      }
+      return full;
+    }
+
+    // STEP 1: Flash & shatter the completed row(s) FIRST (0.30s beat before upper blocks fall!)
+    beginClearStep(fullRows) {
+      this.phase = "CLEARING";
+      this.phaseTimer = 0.30;
+      this.pendingClearRows = fullRows;
+      this.chainStep++;
+
+      for (const r of fullRows) {
+        this.flashRows.push({ y: r, life: 0.38, maxLife: 0.38 });
+        for (let x = 0; x < W; x++) {
+          this.emitJewelShatter(x, r, this.grid[r][x]);
+        }
+      }
+
+      const gained = fullRows.length; // 1 row = 1 point!
+      this.score += gained;
+      this.rowsCleared += gained;
+      this.cascades++;
+      this.level = 1 + Math.floor(this.rowsCleared / 5);
+      this.screenPulse = Math.min(1, 0.35 * this.chainStep);
+      this.popups.push({ text: `+${gained} điểm`, x: W / 2, y: fullRows[0] + 1.2, life: 1.0 });
+
+      if (window.BlockAudio) window.BlockAudio.playBreak(this.chainStep);
+      if (this.cb.onCombo) {
+        this.cb.onCombo(this.chainStep >= 2 ? `LIÊN HOÀN x${this.chainStep}! (+${gained})` : `VỠ HÀNG +${gained}!`);
+      }
+      if (this.cb.onProgress) this.cb.onProgress(this.score, this.rowsCleared, this.level, this.chainStep, gained);
+    }
+
+    // STEP 2: Erase exploded rows & animate ALL leftover blocks above empty gaps falling down smoothly!
+    finishClearAndStartGravityFall() {
+      for (const r of this.pendingClearRows) {
+        for (let x = 0; x < W; x++) this.grid[r][x] = 0;
+      }
+      this.pendingClearRows = [];
+
+      let anyFalling = false;
+      for (let x = 0; x < W; x++) {
+        let writeY = 0;
+        for (let readY = 0; readY < H; readY++) {
+          if (this.grid[readY][x] !== 0) {
+            if (writeY !== readY) {
+              const dist = readY - writeY;
+              this.grid[writeY][x] = this.grid[readY][x];
+              this.grid[readY][x] = 0;
+              this.fallOffsets[writeY][x] = dist;
+              this.fallVels[writeY][x] = 1.5;
+              anyFalling = true;
+            }
+            writeY++;
+          }
+        }
+      }
+
+      if (anyFalling) {
+        this.phase = "FALLING";
+      } else {
+        this.finishCascadeOrNextStep();
+      }
+    }
+
+    // STEP 3: Always clear BOTTOM-MOST full row first -> drop leftover upper blocks -> re-check!
+    finishCascadeOrNextStep() {
+      const nextFull = this.findFullRows();
+      if (nextFull.length > 0) {
+        this.beginClearStep([nextFull[0]]);
+      } else {
+        this.phase = "PLAYING";
+        this.spawnNext();
       }
     }
 
@@ -180,75 +268,41 @@ window.ModeNormal = (function () {
       }
       if (window.BlockAudio) window.BlockAudio.playLand();
 
-      let chain = 0;
-      let clearedNow = 0;
-      while (true) {
-        const full = [];
-        for (let y = 0; y < H; y++) {
-          if (this.grid[y].every(v => v !== 0)) full.push(y);
-        }
-        if (full.length === 0) break;
-
-        chain++;
-        clearedNow += full.length;
-        for (const r of full) {
-          this.flashRows.push({ y: r, life: 0.44, maxLife: 0.44 });
-          for (let x = 0; x < W; x++) {
-            this.emitJewelShatter(x, r, this.grid[r][x]);
-          }
-        }
-
-        // Collapse cleared rows AND drop ALL leftover upper jewels down smoothly with visible animation!
-        const nextGrid = this.grid.filter((_, idx) => !full.includes(idx));
-        while (nextGrid.length < H) nextGrid.push(Array(W).fill(0));
-        this.grid = nextGrid;
-
-        for (let x = 0; x < W; x++) {
-          let writeY = 0;
-          for (let readY = 0; readY < H; readY++) {
-            if (this.grid[readY][x] !== 0) {
-              if (writeY !== readY) {
-                const dist = readY - writeY;
-                this.grid[writeY][x] = this.grid[readY][x];
-                this.grid[readY][x] = 0;
-                this.fallOffsets[writeY][x] = Math.max(this.fallOffsets[writeY][x], dist + full.length * 0.5);
-              }
-              writeY++;
-            }
-          }
-        }
-
-        // 1 cleared row = 1 point!
-        const pts = full.length;
-        this.score += pts;
-        this.popups.push({ text: `+${pts}`, x: W / 2, y: full[0] + 1, life: 1.0 });
-        const stepIdx = chain;
-        setTimeout(() => { if (window.BlockAudio) window.BlockAudio.playBreak(stepIdx); }, (stepIdx - 1) * 110);
+      this.chainStep = 0;
+      const full = this.findFullRows();
+      if (full.length > 0) {
+        this.beginClearStep([full[0]]);
+      } else {
+        if (this.cb.onProgress) this.cb.onProgress(this.score, this.rowsCleared, this.level, 0, 0);
+        this.spawnNext();
       }
+    }
 
-      if (chain > 0) {
-        this.cascades += chain;
-        this.rowsCleared += clearedNow;
-        this.level = 1 + Math.floor(this.rowsCleared / 5);
-        this.screenPulse = Math.min(1, 0.35 * chain);
-        if (this.cb.onCombo) this.cb.onCombo(chain >= 2 ? `COMBO x${chain}! (+${clearedNow})` : `VỠ HÀNG +${clearedNow}!`);
-      }
+    // Scripted 3-Stage Sequential Cascade Demo (matches Normal.mp4 00:09-00:13!)
+    triggerCascadeDemo() {
+      this.grid = Array.from({ length: H }, () => Array(W).fill(0));
+      this.fallOffsets = Array.from({ length: H }, () => Array(W).fill(0));
+      this.fallVels = Array.from({ length: H }, () => Array(W).fill(0));
+      // Stage 1: Row 0 full (Cyan)
+      for (let x = 0; x < W; x++) this.grid[0][x] = 1;
+      // Stage 2: Row 1 missing cols 5,6,7 -> leftover Emerald jewels perched up at Row 4 cols 5,6,7!
+      for (let x = 0; x < W; x++) if (x < 5 || x > 7) this.grid[1][x] = 4;
+      this.grid[4][5] = 4; this.grid[4][6] = 4; this.grid[4][7] = 4;
+      // Stage 3: Row 2 missing cols 3,10 -> leftover Gold jewels perched up at Row 6 cols 3,10!
+      for (let x = 0; x < W; x++) if (x !== 3 && x !== 10) this.grid[2][x] = 3;
+      this.grid[6][3] = 3; this.grid[6][10] = 3;
+      // Extra top leftover blocks that drop down cleanly at the end!
+      this.grid[8][2] = 5; this.grid[8][6] = 6; this.grid[8][11] = 2;
 
-      if (this.cb.onProgress) this.cb.onProgress(this.score, this.rowsCleared, this.level, chain, clearedNow);
-      this.spawnNext();
+      this.chainStep = 0;
+      this.beginClearStep([0]);
     }
 
     update(dt) {
       if (this.screenPulse > 0) this.screenPulse = Math.max(0, this.screenPulse - dt * 3.5);
-      for (let y = 0; y < H; y++) {
-        for (let x = 0; x < W; x++) {
-          if (this.fallOffsets[y][x] > 0.001) {
-            this.fallOffsets[y][x] = Math.max(0, this.fallOffsets[y][x] - dt * 16.5);
-          }
-        }
-      }
       for (const f of this.flashRows) f.life -= dt;
       this.flashRows = this.flashRows.filter(f => f.life > 0);
+
       for (const s of this.shards) {
         s.x += s.vx * dt;
         s.y += s.vy * dt;
@@ -265,6 +319,38 @@ window.ModeNormal = (function () {
       this.popups = this.popups.filter(p => p.life > 0);
 
       if (this.gameOver) return;
+
+      if (this.phase === "CLEARING") {
+        this.phaseTimer -= dt;
+        if (this.phaseTimer <= 0) {
+          this.finishClearAndStartGravityFall();
+        }
+        return;
+      }
+
+      if (this.phase === "FALLING") {
+        let stillFalling = false;
+        for (let y = 0; y < H; y++) {
+          for (let x = 0; x < W; x++) {
+            if (this.fallOffsets[y][x] > 0) {
+              this.fallVels[y][x] += 32.0 * dt;
+              this.fallOffsets[y][x] -= this.fallVels[y][x] * dt;
+              if (this.fallOffsets[y][x] <= 0) {
+                this.fallOffsets[y][x] = 0;
+                this.fallVels[y][x] = 0;
+              } else {
+                stillFalling = true;
+              }
+            }
+          }
+        }
+        if (!stillFalling) {
+          if (window.BlockAudio) window.BlockAudio.playLand();
+          this.finishCascadeOrNextStep();
+        }
+        return;
+      }
+
       this.fallTimer += dt;
       const interval = Math.max(0.16, 0.68 - (this.level - 1) * 0.04);
       if (this.fallTimer >= interval) {
@@ -285,11 +371,9 @@ window.ModeNormal = (function () {
       ctx.save();
       ctx.globalAlpha = alpha !== undefined ? alpha : 1;
 
-      // Base body
       ctx.fillStyle = pal.mid;
       ctx.fillRect(x + 0.8, y + 0.8, sz - 1.6, sz - 1.6);
 
-      // Top glossy facet
       ctx.fillStyle = pal.top;
       ctx.beginPath();
       ctx.moveTo(x + 1, y + 1);
@@ -299,7 +383,6 @@ window.ModeNormal = (function () {
       ctx.closePath();
       ctx.fill();
 
-      // Left bright facet
       ctx.fillStyle = "rgba(255,255,255,0.28)";
       ctx.beginPath();
       ctx.moveTo(x + 1, y + 1);
@@ -309,7 +392,6 @@ window.ModeNormal = (function () {
       ctx.closePath();
       ctx.fill();
 
-      // Bottom & right deep shadow facets
       ctx.fillStyle = pal.bot;
       ctx.beginPath();
       ctx.moveTo(x + 1, y + sz - 1);
@@ -328,10 +410,8 @@ window.ModeNormal = (function () {
       ctx.closePath();
       ctx.fill();
 
-      // Inner crystal specular highlight dot
       ctx.fillStyle = "rgba(255,255,255,0.55)";
       ctx.fillRect(x + bev + 1, y + bev + 1, Math.max(2, (sz - bev * 2) * 0.45), 2.2);
-
       ctx.restore();
     }
 
@@ -341,7 +421,6 @@ window.ModeNormal = (function () {
       const ox = Math.floor((cw - cell * W) / 2);
       const oy = Math.floor((ch - cell * H) / 2);
 
-      // Deep obsidian vertical-stripe background matching Normal.mp4
       ctx.fillStyle = "#0b0d13";
       ctx.fillRect(ox, oy, cell * W, cell * H);
       for (let x = 0; x < W; x++) {
@@ -349,7 +428,6 @@ window.ModeNormal = (function () {
         ctx.fillRect(ox + x * cell, oy, cell, cell * H);
       }
 
-      // Placed multi-tier glossy jewel cliffs (with smooth leftover-block gravity animation!)
       for (let y = 0; y < H; y++) {
         for (let x = 0; x < W; x++) {
           if (this.grid[y][x]) {
@@ -359,7 +437,6 @@ window.ModeNormal = (function () {
         }
       }
 
-      // Luminous row-clear flash beam VFX
       for (const f of this.flashRows) {
         const a = Math.max(0, f.life / f.maxLife);
         const ry = oy + (H - 1 - f.y) * cell;
@@ -367,9 +444,9 @@ window.ModeNormal = (function () {
         ctx.globalAlpha = a;
         const grad = ctx.createLinearGradient(ox, ry, ox + cell * W, ry);
         grad.addColorStop(0, "rgba(245,158,11,0)");
-        grad.addColorStop(0.2, "rgba(255,255,255,0.95)");
+        grad.addColorStop(0.2, "rgba(255,255,255,0.98)");
         grad.addColorStop(0.5, "rgba(253,224,71,1)");
-        grad.addColorStop(0.8, "rgba(255,255,255,0.95)");
+        grad.addColorStop(0.8, "rgba(255,255,255,0.98)");
         grad.addColorStop(1, "rgba(236,72,153,0)");
         ctx.fillStyle = grad;
         ctx.shadowColor = "#f59e0b";
@@ -378,8 +455,7 @@ window.ModeNormal = (function () {
         ctx.restore();
       }
 
-      // Active piece + ghost landing guide
-      if (!this.gameOver) {
+      if (!this.gameOver && this.phase === "PLAYING") {
         const gy = this.getGhostY();
         for (const [dx, dy] of window.ModeClassic.rotateCells(this.shape, this.rot)) {
           this.drawGlossyJewel(ctx, ox + (this.px + dx) * cell, oy + (H - 1 - (gy + dy)) * cell, cell, this.color, 0.24);
@@ -389,7 +465,6 @@ window.ModeNormal = (function () {
         }
       }
 
-      // Tumbling glowing crystal shards
       for (const s of this.shards) {
         ctx.save();
         ctx.globalAlpha = Math.max(0, s.life);
@@ -408,7 +483,6 @@ window.ModeNormal = (function () {
         ctx.restore();
       }
 
-      // Floating score popups
       ctx.font = "700 18px 'Plus Jakarta Sans', sans-serif";
       ctx.textAlign = "center";
       for (const p of this.popups) {

@@ -349,6 +349,7 @@ window.ModeHard3D = (function () {
       this.cb = callbacks || {};
       this.occupied = Array.from({ length: RINGS }, () => Array(COLS).fill(0));
       this.fallOffsets = Array.from({ length: RINGS }, () => Array(COLS).fill(0));
+      this.fallVels = Array.from({ length: RINGS }, () => Array(COLS).fill(0));
       this.score = 0;
       this.ringsDestroyed = 0;
       this.level = 1;
@@ -365,6 +366,12 @@ window.ModeHard3D = (function () {
       this.riseTimer = 0;
       this.riseVisualOffset = 0;
       this.dangerWarned = false;
+
+      // Sequential Cascade State Machine: "PLAYING" | "CLEARING" | "FALLING"
+      this.phase = "PLAYING";
+      this.phaseTimer = 0;
+      this.pendingClearRings = [];
+      this.chainStep = 0;
 
       this.buildSteppedTower();
       this.nextPiece = 1 + Math.floor(Math.random() * 7);
@@ -383,7 +390,7 @@ window.ModeHard3D = (function () {
     }
 
     pushRisingRing() {
-      if (this.gameOver) return;
+      if (this.gameOver || this.phase !== "PLAYING") return;
       // If highest playable ring already occupied -> Tower overflows -> Game Over
       if (this.occupied[RINGS - 2].some(v => v !== 0)) {
         this.gameOver = true;
@@ -393,6 +400,7 @@ window.ModeHard3D = (function () {
 
       this.occupied.pop();
       this.fallOffsets.pop();
+      this.fallVels.pop();
 
       const frontCol = wrapCol(Math.round(-this.targetYaw / (Math.PI * 2 / COLS)));
       const gapStart = wrapCol(frontCol - 1 + Math.floor((Math.random() - 0.5) * 3));
@@ -401,6 +409,7 @@ window.ModeHard3D = (function () {
 
       this.occupied.unshift(newRing);
       this.fallOffsets.unshift(Array(COLS).fill(0));
+      this.fallVels.unshift(Array(COLS).fill(0));
       this.riseVisualOffset = -TILE_H; // Smooth upward heave animation!
       this.shake = Math.max(this.shake, 0.25);
 
@@ -470,7 +479,7 @@ window.ModeHard3D = (function () {
     }
 
     move(deltaCol, deltaRing) {
-      if (this.gameOver) return false;
+      if (this.gameOver || this.phase !== "PLAYING") return false;
       if (deltaCol !== 0) {
         const tc = wrapCol(this.col + deltaCol);
         if (this.canPlace(this.piece, tc, this.ring, this.rot)) {
@@ -496,7 +505,7 @@ window.ModeHard3D = (function () {
     }
 
     rotate() {
-      if (this.gameOver) return false;
+      if (this.gameOver || this.phase !== "PLAYING") return false;
       const nr = (this.rot + 1) % 4;
       for (const kc of [0, -1, 1, -2, 2]) {
         const tc = wrapCol(this.col + kc);
@@ -517,7 +526,7 @@ window.ModeHard3D = (function () {
     }
 
     hardDrop() {
-      if (this.gameOver) return;
+      if (this.gameOver || this.phase !== "PLAYING") return;
       while (this.canPlace(this.piece, this.col, this.ring - 1, this.rot)) this.ring--;
       this.lockAndDetonate();
     }
@@ -561,60 +570,78 @@ window.ModeHard3D = (function () {
       }
     }
 
-    lockAndDetonate() {
-      for (const [dx, dy] of window.ModeClassic.rotateCells(this.piece, this.rot)) {
-        const wc = wrapCol(this.col + dx);
-        const wr = this.ring + dy;
-        if (wr >= 0 && wr < RINGS) this.occupied[wr][wc] = this.pieceColor;
+    findFullRings() {
+      const full = [];
+      for (let r = 0; r < RINGS; r++) {
+        if (this.occupied[r].every(v => v !== 0)) full.push(r);
       }
+      return full;
+    }
 
-      let totalRingsCleared = 0;
-      let waveOrder = 0;
+    // STEP 1 of Sequential 3D Cascade: Glow & detonate completed 360° ring(s) FIRST (0.34s beat before upper bricks fall!)
+    beginClearStep(fullRings) {
+      this.phase = "CLEARING";
+      this.phaseTimer = 0.34;
+      this.pendingClearRings = fullRings.slice();
+      this.chainStep++;
+      this.shake = Math.min(1.0, 0.45 + 0.18 * this.chainStep);
 
-      // Cascade loop: clear full 360° rings -> drop ALL leftover upper blocks into empty gaps below -> repeat if chain-completed!
-      while (true) {
-        const fullRings = [];
-        for (let r = 0; r < RINGS; r++) {
-          if (this.occupied[r].every(v => v !== 0)) fullRings.push(r);
-        }
-        if (fullRings.length === 0) break;
+      const ordered = fullRings.slice().reverse();
+      ordered.forEach((ringIdx, i) => {
+        this.queueRingWaveExplosion(ringIdx, this.occupied[ringIdx].slice(), i * 0.08);
+      });
+      if (window.BlockAudio) window.BlockAudio.playBreak(this.chainStep);
 
-        fullRings.reverse();
-        for (const ringIdx of fullRings) {
-          this.queueRingWaveExplosion(ringIdx, this.occupied[ringIdx].slice(), waveOrder * 0.14);
-          const curOrder = waveOrder + 1;
-          setTimeout(() => { if (window.BlockAudio) window.BlockAudio.playBreak(curOrder); }, waveOrder * 140);
-          waveOrder++;
-        }
+      const gained = fullRings.length; // 1 destroyed ring = 1 point!
+      this.score += gained;
+      this.ringsDestroyed += gained;
+      this.level = 1 + Math.floor(this.ringsDestroyed / 3);
 
-        totalRingsCleared += fullRings.length;
+      if (this.cb.onCombo) {
+        this.cb.onCombo(this.chainStep >= 2 ? `NỔ LIÊN HOÀN x${this.chainStep}! (+${gained})` : `VỠ VÒNG +${gained} ĐIỂM!`);
+      }
+      if (this.cb.onProgress) this.cb.onProgress(this.score, this.ringsDestroyed, this.level, this.chainStep, gained);
+    }
 
-        // 1. Remove destroyed full rings
-        const kept = this.occupied.filter((_, idx) => !fullRings.includes(idx));
-        while (kept.length < RINGS) kept.push(Array(COLS).fill(0));
-        this.occupied = kept;
+    // STEP 2 of Sequential 3D Cascade: Erase detonated ring(s), then drop EVERY leftover upper 3D brick into empty gaps below!
+    finishClearAndStartGravityFall() {
+      for (const r of this.pendingClearRings) {
+        for (let c = 0; c < COLS; c++) this.occupied[r][c] = 0;
+      }
+      this.pendingClearRings = [];
 
-        // 2. Column gravity: any leftover blocks sitting above empty slots below ALSO fall straight down smoothly!
-        for (let c = 0; c < COLS; c++) {
-          let writeR = 0;
-          for (let readR = 0; readR < RINGS; readR++) {
-            if (this.occupied[readR][c] !== 0) {
-              if (writeR !== readR) {
-                const dropDist = (readR - writeR) * TILE_H;
-                this.occupied[writeR][c] = this.occupied[readR][c];
-                this.occupied[readR][c] = 0;
-                this.fallOffsets[writeR][c] = dropDist;
-              }
-              writeR++;
+      let anyFalling = false;
+      for (let c = 0; c < COLS; c++) {
+        let writeR = 0;
+        for (let readR = 0; readR < RINGS; readR++) {
+          if (this.occupied[readR][c] !== 0) {
+            if (writeR !== readR) {
+              const dropDist = (readR - writeR) * TILE_H;
+              this.occupied[writeR][c] = this.occupied[readR][c];
+              this.occupied[readR][c] = 0;
+              this.fallOffsets[writeR][c] = dropDist;
+              this.fallVels[writeR][c] = 1.6;
+              anyFalling = true;
             }
+            writeR++;
           }
         }
       }
 
-      if (totalRingsCleared > 0) {
-        this.shake = Math.min(1.0, 0.52 * totalRingsCleared);
+      if (anyFalling) {
+        this.phase = "FALLING";
+      } else {
+        this.finishCascadeOrNextStep();
+      }
+    }
 
-        // Keep tower tall & monumental
+    // STEP 3 of Sequential 3D Cascade: Always clear BOTTOM-MOST full ring first -> drop upper 3D bricks -> re-check!
+    finishCascadeOrNextStep() {
+      const nextFull = this.findFullRings();
+      if (nextFull.length > 0) {
+        this.beginClearStep([nextFull[0]]);
+      } else {
+        // Keep tower tall & monumental once entire chain finishes
         let topOcc = -1;
         for (let r = RINGS - 1; r >= 0; r--) {
           if (this.occupied[r].some(v => v !== 0)) { topOcc = r; break; }
@@ -623,45 +650,75 @@ window.ModeHard3D = (function () {
           for (let add = 0; add < 3; add++) {
             this.occupied.pop();
             this.fallOffsets.pop();
+            this.fallVels.pop();
             const notch = Math.floor(Math.random() * COLS);
             const colId = 1 + Math.floor(Math.random() * 7);
             const newRing = Array.from({ length: COLS }, (_, c) => (c === notch || c === wrapCol(notch + 1)) ? 0 : colId);
             this.occupied.unshift(newRing);
             this.fallOffsets.unshift(Array(COLS).fill(0));
+            this.fallVels.unshift(Array(COLS).fill(0));
           }
         }
+        this.phase = "PLAYING";
+        this.spawnNext();
+      }
+    }
 
-        // 1 destroyed 360° ring = 1 point, 2 rings = 2 points!
-        const pts = totalRingsCleared;
-        this.score += pts;
-        this.ringsDestroyed += totalRingsCleared;
-        this.level = 1 + Math.floor(this.ringsDestroyed / 3);
-        if (this.cb.onCombo) {
-          this.cb.onCombo(totalRingsCleared >= 2 ? `NỔ THÁP +${pts} ĐIỂM!` : `VỠ VÒNG +1 ĐIỂM!`);
-        }
-        if (this.cb.onProgress) this.cb.onProgress(this.score, this.ringsDestroyed, this.level, totalRingsCleared, totalRingsCleared);
+    lockAndDetonate() {
+      for (const [dx, dy] of window.ModeClassic.rotateCells(this.piece, this.rot)) {
+        const wc = wrapCol(this.col + dx);
+        const wr = this.ring + dy;
+        if (wr >= 0 && wr < RINGS) this.occupied[wr][wc] = this.pieceColor;
+      }
+
+      this.chainStep = 0;
+      const fullRings = this.findFullRings();
+      if (fullRings.length > 0) {
+        this.beginClearStep([fullRings[0]]);
       } else {
         if (window.BlockAudio) window.BlockAudio.playLand();
         if (this.cb.onProgress) this.cb.onProgress(this.score, this.ringsDestroyed, this.level, 0, 0);
+        this.spawnNext();
+      }
+    }
+
+    // Scripted 3-Stage Sequential 3D Cylinder Cascade Demo (Clear Ring -> Drop Leftover 3D Bricks -> Clear Ring 2 -> Drop -> Clear Ring 3!)
+    triggerCascadeDemo() {
+      this.occupied = Array.from({ length: RINGS }, () => Array(COLS).fill(0));
+      this.fallOffsets = Array.from({ length: RINGS }, () => Array(COLS).fill(0));
+      this.fallVels = Array.from({ length: RINGS }, () => Array(COLS).fill(0));
+      this.targetYaw = 0;
+      this.towerYaw = 0;
+
+      // Base intact rings 0..4 with front notch so tower stays tall
+      for (let r = 0; r < 5; r++) {
+        for (let c = 0; c < COLS; c++) {
+          this.occupied[r][c] = (c === 0 || c === 1 || c === COLS - 1) ? 0 : (1 + (r % 7));
+        }
+      }
+      // STAGE 1 (Ring 5): FULL Cyan ring -> explodes first!
+      for (let c = 0; c < COLS; c++) this.occupied[5][c] = 1;
+      // STAGE 2 (Ring 6): Gold ring missing front cols 0, 1, 2 -> leftover Gold bricks perched up at Ring 9!
+      for (let c = 0; c < COLS; c++) if (c !== 0 && c !== 1 && c !== 2) this.occupied[6][c] = 3;
+      this.occupied[9][0] = 3; this.occupied[9][1] = 3; this.occupied[9][2] = 3;
+      // STAGE 3 (Ring 7): Magenta ring missing front cols 29, 0, 1 -> leftover Magenta bricks perched up at Ring 12!
+      for (let c = 0; c < COLS; c++) if (c !== COLS - 1 && c !== 0 && c !== 1) this.occupied[7][c] = 6;
+      this.occupied[12][COLS - 1] = 6; this.occupied[12][0] = 6; this.occupied[12][1] = 6;
+      // Extra upper carved wall rings 8..13 on flanks + leftover bricks at top so you see them drop cleanly!
+      for (let r = 8; r < 14; r++) {
+        for (let c = 4; c < COLS - 3; c++) this.occupied[r][c] = 1 + (Math.floor(r / 2) % 7);
       }
 
-      this.spawnNext();
+      this.chainStep = 0;
+      this.beginClearStep([5]);
     }
 
     update(dt) {
       this.towerYaw += (this.targetYaw - this.towerYaw) * Math.min(1, dt * 11);
       if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 2.6);
 
-      // Animate leftover upper blocks smoothly dropping down (slower, clearly visible!) & smooth upward bottom-ring heave
       if (this.riseVisualOffset < -0.001) {
         this.riseVisualOffset = Math.min(0, this.riseVisualOffset + dt * 4.2);
-      }
-      for (let r = 0; r < RINGS; r++) {
-        for (let c = 0; c < COLS; c++) {
-          if (this.fallOffsets[r][c] > 0.001) {
-            this.fallOffsets[r][c] = Math.max(0, this.fallOffsets[r][c] - dt * 6.8);
-          }
-        }
       }
 
       // Process sweeping 360° wave explosions
@@ -695,6 +752,41 @@ window.ModeHard3D = (function () {
       this.debris = this.debris.filter(d => d.life > 0);
 
       if (this.gameOver) return;
+
+      // Sequential Cascade Phase 1: CLEARING (hold glowing exploding ring for 0.34s!)
+      if (this.phase === "CLEARING") {
+        this.phaseTimer -= dt;
+        if (this.phaseTimer <= 0) {
+          this.finishClearAndStartGravityFall();
+        }
+        return;
+      }
+
+      // Sequential Cascade Phase 2: FALLING (visibly drop ALL leftover 3D bricks with real gravity!)
+      if (this.phase === "FALLING") {
+        let stillFalling = false;
+        for (let r = 0; r < RINGS; r++) {
+          for (let c = 0; c < COLS; c++) {
+            if (this.fallOffsets[r][c] > 0) {
+              this.fallVels[r][c] += 26.0 * dt;
+              this.fallOffsets[r][c] -= this.fallVels[r][c] * dt;
+              if (this.fallOffsets[r][c] <= 0) {
+                this.fallOffsets[r][c] = 0;
+                this.fallVels[r][c] = 0;
+              } else {
+                stillFalling = true;
+              }
+            }
+          }
+        }
+        if (!stillFalling) {
+          if (window.BlockAudio) window.BlockAudio.playLand();
+          this.finishCascadeOrNextStep();
+        }
+        return;
+      }
+
+      // Normal PLAYING phase
       this.fallTimer += dt;
       const interval = Math.max(0.28, 0.95 - (this.level - 1) * 0.06);
       if (this.fallTimer >= interval) {
@@ -727,9 +819,10 @@ window.ModeHard3D = (function () {
 
       sharedGL.beginFrame(pw, ph, eye, target, sx, sy);
 
-      // 1. Opaque 3D Sculpted Cylinder Tower Tiles (hardware Z-buffered + smooth drop offsets!)
+      // 1. Opaque 3D Sculpted Cylinder Tower Tiles (glows bright white-gold during CLEARING beat!)
       for (let r = 0; r < RINGS; r++) {
         const aoH = r / RINGS;
+        const isFlashingRing = (this.phase === "CLEARING" && this.pendingClearRings.includes(r));
         for (let c = 0; c < COLS; c++) {
           const cid = this.occupied[r][c];
           if (!cid) continue;
@@ -738,12 +831,12 @@ window.ModeHard3D = (function () {
           const x = Math.sin(ang) * RADIUS;
           const z = Math.cos(ang) * RADIUS;
           const mat = buildModelMatrix(x, y, z, ang, 0, 0, TILE_W, TILE_H * 0.95, TILE_D);
-          sharedGL.drawBox(mat, COLORS[cid] || COLORS[1], 1.0, 0.02, aoH);
+          sharedGL.drawBox(mat, isFlashingRing ? [1.0, 0.94, 0.55] : (COLORS[cid] || COLORS[1]), 1.0, isFlashingRing ? 0.65 : 0.02, aoH);
         }
       }
 
-      // 2. Active Glowing Falling 3D Cluster
-      if (!this.gameOver) {
+      // 2. Active Glowing Falling 3D Cluster (hidden while sequential cascade animates!)
+      if (!this.gameOver && this.phase === "PLAYING") {
         const cells = window.ModeClassic.rotateCells(this.piece, this.rot);
         const rgb = COLORS[this.pieceColor] || COLORS[1];
         for (const [dx, dy] of cells) {
@@ -764,8 +857,8 @@ window.ModeHard3D = (function () {
         sharedGL.drawBox(mat, rgb, Math.min(1.0, d.life), 0.14, 1.0);
       }
 
-      // 4. Translucent Ghost Landing Guide (drawn last with depthWrite=false)
-      if (!this.gameOver) {
+      // 4. Translucent Ghost Landing Guide (drawn last with depthWrite=false, only during PLAYING)
+      if (!this.gameOver && this.phase === "PLAYING") {
         const gl = sharedGL.gl;
         gl.depthMask(false);
         const gRing = this.getGhostRing();
