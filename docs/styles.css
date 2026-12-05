@@ -751,6 +751,7 @@ body {
   background: rgba(5, 8, 18, 0.62);
   border: 1.5px solid rgba(255, 255, 255, 0.12);
   display: block;
+  touch-action: none;
 }
 .combo-popup {
   position: absolute;
@@ -795,14 +796,15 @@ body {
   border-top: 1px solid var(--glass-border);
 }
 .ctrl-btn {
-  height: 46px;
+  height: 48px;
   border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.05));
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.06));
   color: #fff;
   font-size: 17px;
-  font-weight: 900;
+  font-weight: 800;
   cursor: pointer;
+  touch-action: manipulation;
   box-shadow: 0 3px 0 rgba(0, 0, 0, 0.4);
 }
 .ctrl-btn:active { transform: translateY(2px); }
@@ -967,16 +969,53 @@ body {
 .qa-log { margin-top: 7px; font-size: 9.5px; background: rgba(0, 0, 0, 0.45); border-radius: 10px; padding: 8px; color: #86efac; white-space: pre-wrap; max-height: 160px; overflow-y: auto; }
 
 @media (max-width: 740px) {
-  .dev-inspector, .floating-pc-toggle { display: none !important; }
-  .smartphone-shell { padding: 0; background: none; box-shadow: none; width: 100vw; height: 100dvh; }
-  .hw-btn, .mobile-status-bar, .home-indicator-wrap { display: none; }
-  .phone-bezel { padding: 0; border-radius: 0; width: 100%; height: 100%; }
-  .phone-frame { width: 100vw; height: 100dvh; border-radius: 0; }
-  .screen {
-    padding-top: max(8px, env(safe-area-inset-top));
-    padding-bottom: max(6px, env(safe-area-inset-bottom));
+  html, body {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    min-height: 0 !important;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    display: block !important;
+    overscroll-behavior: none;
   }
-  .workspace-stage { padding: 0; height: 100dvh; }
+  .dev-inspector, .floating-pc-toggle, .hw-btn, .mobile-status-bar, .home-indicator-wrap {
+    display: none !important;
+  }
+  .workspace-stage, .smartphone-shell, .phone-bezel, .phone-frame {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: none;
+  }
+  .phone-frame {
+    background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-bot) 100%);
+  }
+  .screen {
+    padding-top: env(safe-area-inset-top, 0px) !important;
+    padding-bottom: 0 !important;
+  }
+  .touch-controls {
+    padding: 8px 10px max(12px, env(safe-area-inset-bottom, 12px)) !important;
+  }
+  .hard-hint {
+    top: 8px;
+    bottom: auto;
+    font-size: 10px;
+    padding: 4px 10px;
+  }
+  .ios-install-tip {
+    bottom: auto;
+    top: max(8px, env(safe-area-inset-top, 8px));
+  }
 }
 
 .ios-install-tip {

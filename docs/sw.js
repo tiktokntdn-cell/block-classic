@@ -1,4 +1,4 @@
-const CACHE_NAME = "block-classic-pwa-v2";
+const CACHE_NAME = "block-classic-pwa-v3";
 const ASSETS = [
   "./",
   "./index.html",
@@ -37,8 +37,14 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      return cached || fetch(event.request).catch(() => caches.match("./index.html"));
-    })
+    fetch(event.request)
+      .then((netRes) => {
+        if (netRes && netRes.status === 200 && event.request.method === "GET") {
+          const copy = netRes.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+        }
+        return netRes;
+      })
+      .catch(() => caches.match(event.request).then((c) => c || caches.match("./index.html")))
   );
 });
