@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=4" />
+  <link rel="stylesheet" href="styles.css?v=5" />
 </head>
 <body class="theme-obsidian_neon">
   <button id="btnToggleDevPanel" class="floating-pc-toggle" title="Ẩn hoặc hiện bảng điều khiển test trên PC">🛠️ Ẩn bảng Test PC</button>
@@ -101,6 +101,8 @@
               <button class="btn-primary-glow btn-3d-juicy" id="btnPlayMain" data-nav="modes">
                 <span>▶ CHƠI NGAY</span>
               </button>
+
+              <button class="btn-install-app" id="btnInstallApp">📲 Cài App Vào Điện Thoại (Toàn Màn Hình)</button>
 
               <div class="menu-grid">
                 <button class="glass-card-btn" data-nav="achievements">
@@ -270,6 +272,23 @@
               </div>
             </div>
           </section>
+
+          <!-- Install App Visual Guide Modal (iPhone / Android) -->
+          <div id="installGuideModal" class="interstitial-overlay hidden">
+            <div class="interstitial-card" style="text-align:left;">
+              <h3 style="text-align:center; margin-bottom:10px;">📲 Cài BLOCK CLASSIC Lên iPhone</h3>
+              <p class="small-note" style="color:#e2e8f0; font-size:12.5px; line-height:1.55;">
+                Apple không cho tải file cài trực tiếp từ web trên iPhone. Anh chỉ cần làm <b>2 chạm</b> sau là có ngay biểu tượng App chơi toàn màn hình &amp; offline:
+              </p>
+              <div style="background:rgba(56,189,248,0.12); border:1px solid rgba(56,189,248,0.35); border-radius:14px; padding:12px; font-size:12.5px; line-height:1.6; margin-bottom:14px;">
+                <b>Bước 1:</b> Bấm nút <b>Chia sẻ (⬆️)</b> nằm chính giữa cạnh dưới Safari.<br />
+                <b>Bước 2:</b> Kéo xuống chọn <b>"Thêm vào MH chính"</b> → bấm <b>Thêm</b>.<br />
+                <b>Bước 3:</b> Thoát Safari và mở biểu tượng <b>Block Classic</b> ngoài màn hình chính!
+              </div>
+              <button class="btn-primary-glow" id="btnCloseInstallGuide">Đã hiểu — Để anh bấm nút ⬆️ bên dưới</button>
+              <div style="text-align:center; font-size:24px; margin-top:8px; animation: bounceDown 1s infinite;">⬇️</div>
+            </div>
+          </div>
 
           <!-- Test Interstitial Overlay -->
           <div id="interstitialOverlay" class="interstitial-overlay hidden">
@@ -466,15 +485,35 @@
         navigator.serviceWorker.register('./sw.js').catch(function () {});
       });
     }
-    // Show clean 1-line iPhone Safari "Add to Home Screen" helper when opened on iPhone browser
+    // One-tap Install App handler (Native prompt on Android Chrome + Visual guide on iPhone Safari)
     (function () {
-      var isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+      var deferredPrompt = null;
+      var btn = document.getElementById('btnInstallApp');
+      var modal = document.getElementById('installGuideModal');
+      var closeBtn = document.getElementById('btnCloseInstallGuide');
       var isStandalone = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
-      if (isIOS && !isStandalone) {
-        var tip = document.createElement('div');
-        tip.className = 'ios-install-tip';
-        tip.innerHTML = '<span>📲 Cài như App thật: bấm nút <b>Chia sẻ (⬆️)</b> dưới đáy Safari → chọn <b>"Thêm vào MH chính"</b></span><button onclick="this.parentElement.remove()">Đã hiểu</button>';
-        document.body.appendChild(tip);
+
+      if (isStandalone && btn) {
+        btn.style.display = 'none';
+      }
+
+      window.addEventListener('beforeinstallprompt', function (e) {
+        e.preventDefault();
+        deferredPrompt = e;
+      });
+
+      if (btn) {
+        btn.addEventListener('click', function () {
+          if (deferredPrompt) {
+            deferredPrompt.prompt();
+            deferredPrompt.userChoice.then(function () { deferredPrompt = null; });
+          } else if (modal) {
+            modal.classList.remove('hidden');
+          }
+        });
+      }
+      if (closeBtn && modal) {
+        closeBtn.addEventListener('click', function () { modal.classList.add('hidden'); });
       }
     })();
   </script>
