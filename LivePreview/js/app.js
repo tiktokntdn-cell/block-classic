@@ -86,6 +86,8 @@
     if (vtOpt) vtOpt.checked = d.settings.voiceTaunt !== false;
     const hudVoice = document.getElementById("btnHudVoice");
     if (hudVoice) hudVoice.classList.toggle("active", d.settings.voiceTaunt !== false);
+    const hudMusic = document.getElementById("btnHudMusic");
+    if (hudMusic) hudMusic.classList.toggle("active", d.settings.music !== false);
 
     document.querySelectorAll("#classicDiffRow .diff-pill").forEach(btn => {
       btn.classList.toggle("active", Number(btn.dataset.diff) === d.settings.classicDifficulty);
@@ -170,14 +172,22 @@
     if (screen === "menu" || screen === "modes" || screen === "achievements" || screen === "themes") refreshAllUI();
   }
 
+  let gameCssW = 350, gameCssH = 540;
+
   function resizeGameCanvas() {
-    const activeEl = (activeModeName === "hard") ? gameCanvas3D : gameCanvas;
-    const rect = activeEl.getBoundingClientRect();
+    if (activeModeName === "hard") return;
+    const rect = gameCanvas.getBoundingClientRect();
     if (rect.width > 10 && rect.height > 10) {
-      if (activeModeName !== "hard") {
-        gameCanvas.width = Math.floor(rect.width);
-        gameCanvas.height = Math.floor(rect.height);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const pw = Math.floor(rect.width * dpr);
+      const ph = Math.floor(rect.height * dpr);
+      if (gameCanvas.width !== pw || gameCanvas.height !== ph) {
+        gameCanvas.width = pw;
+        gameCanvas.height = ph;
       }
+      gameCssW = rect.width;
+      gameCssH = rect.height;
+      gameCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
   }
 
@@ -323,6 +333,19 @@
   document.getElementById("btnQuitMenu").addEventListener("click", () => { activeGame = null; navigateTo("menu"); });
   document.getElementById("btnReplay").addEventListener("click", () => startMode(activeModeName));
 
+  // HUD Music & Voice quick toggles
+  const btnHudMusic = document.getElementById("btnHudMusic");
+  if (btnHudMusic) {
+    btnHudMusic.addEventListener("click", () => {
+      const next = !window.BlockState.data.settings.music;
+      window.BlockState.data.settings.music = next;
+      window.BlockState.save();
+      window.BlockAudio.toggleMusic(next);
+      refreshAllUI();
+      showToast(next ? "🎵 Đã BẬT Nhạc Nền Melody!" : "🔇 Đã TẮT Nhạc Nền");
+    });
+  }
+
   // HUD Voice Taunt quick toggle
   document.getElementById("btnHudVoice").addEventListener("click", () => {
     const next = !(window.BlockState.data.settings.voiceTaunt !== false);
@@ -388,19 +411,46 @@
   document.getElementById("ctrlRotate").addEventListener("click", () => { if (activeGame && !paused) activeGame.rotate(); });
   document.getElementById("ctrlDrop").addEventListener("click", () => { if (activeGame && !paused) activeGame.hardDrop(); });
 
-  // Pointer drag to orbit 3D Tower smoothly
-  let dragging = false, lastX = 0;
-  gameCanvas.addEventListener("pointerdown", (e) => { dragging = true; lastX = e.clientX; });
-  gameCanvas3D.addEventListener("pointerdown", (e) => { dragging = true; lastX = e.clientX; });
+  // Pointer drag: Orbit 3D Tower in Hard Mode + Swipe/Tap controls directly on board in Classic & Normal!
+  let dragging = false, startX = 0, startY = 0, lastX = 0, swipeMoved = false;
+  function onBoardDown(e) {
+    dragging = true;
+    startX = lastX = e.clientX;
+    startY = e.clientY;
+    swipeMoved = false;
+  }
+  gameCanvas.addEventListener("pointerdown", onBoardDown);
+  gameCanvas3D.addEventListener("pointerdown", onBoardDown);
   window.addEventListener("pointermove", (e) => {
-    if (!dragging || currentScreen !== "gameplay" || paused) return;
+    if (!dragging || currentScreen !== "gameplay" || paused || !activeGame) return;
     const dx = e.clientX - lastX;
-    lastX = e.clientX;
-    if (activeModeName === "hard" && activeGame && activeGame.orbitDrag) {
+    if (activeModeName === "hard" && activeGame.orbitDrag) {
+      lastX = e.clientX;
       activeGame.orbitDrag(dx * 0.012);
+      if (Math.abs(e.clientX - startX) > 10) swipeMoved = true;
+    } else {
+      // Responsive horizontal slide for Classic & Normal on iPhone/Android!
+      if (Math.abs(dx) >= 26) {
+        activeGame.move(dx > 0 ? 1 : -1, 0);
+        lastX = e.clientX;
+        swipeMoved = true;
+      }
     }
   });
-  window.addEventListener("pointerup", () => { dragging = false; });
+  window.addEventListener("pointerup", (e) => {
+    if (!dragging) return;
+    dragging = false;
+    if (currentScreen !== "gameplay" || paused || !activeGame) return;
+    const totalDx = e.clientX - startX;
+    const totalDy = e.clientY - startY;
+    if (activeModeName !== "hard") {
+      if (!swipeMoved && totalDy > 58) {
+        activeGame.hardDrop();
+      } else if (!swipeMoved && Math.hypot(totalDx, totalDy) < 16) {
+        activeGame.rotate();
+      }
+    }
+  });
 
   // Keyboard Controls
   window.addEventListener("keydown", (e) => {
@@ -546,7 +596,8 @@
           activeGame.renderWebGL(gameCanvas3D, rect.width, rect.height);
         }
       } else {
-        activeGame.render(gameCtx, gameCanvas.width, gameCanvas.height);
+        resizeGameCanvas();
+        activeGame.render(gameCtx, gameCssW, gameCssH);
       }
       if (activeGame.renderNext) activeGame.renderNext(nextCtx, nextCanvas.width, nextCanvas.height);
     }

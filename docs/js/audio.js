@@ -1,11 +1,54 @@
 // Mode-specific Procedural Web Audio Engine
-// Includes Thunderous Brick-Shattering BOOM + Falling Rubble Cascade matching Hard.mp4!
+// Zero external MP3/WAV bloat (0 KB!) — includes:
+// 1. Catchy lightweight Polyphonic Melody Soundtracks per mode (Lead + Bass + Soft Harmony)
+// 2. Thunderous Brick-Shattering BOOM + Falling Rubble Cascade SFX
+// 3. Auto-unlocks cleanly on first iPhone/Android tap!
 window.BlockAudio = (function () {
   let ctx = null;
-  let musicInterval = null;
+  let musicTimer = null;
+  let musicStep = 0;
   let rainNode = null;
   let rainGain = null;
-  let activeMode = "classic";
+  let activeMode = "menu";
+
+  // Musical note frequency table (Hz)
+  const N = {
+    _: 0,
+    C3: 130.81, D3: 146.83, E3: 164.81, F3: 174.61, G3: 196.00, A3: 220.00, B3: 246.94,
+    C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392.00, A4: 440.00, B4: 493.88,
+    C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99, A5: 880.00, C6: 1046.50
+  };
+
+  // 3 catchy, lightweight procedural melodies (16-step loops, ~125 BPM)
+  const TRACKS = {
+    // Bright cheerful puzzle melody (Menu & Classic)
+    classic: {
+      tempoMs: 210,
+      lead: [N.E5, N._, N.G5, N.A5, N.G5, N.E5, N.D5, N.C5, N.D5, N.E5, N.G5, N._, N.E5, N.D5, N.C5, N._,
+             N.A4, N.C5, N.E5, N._, N.D5, N.F5, N.A5, N.G5, N.E5, N.D5, N.C5, N.D5, N.E5, N._, N.C5, N._],
+      bass: [N.C3, N._, N.G3, N._, N.C3, N._, N.G3, N._, N.G3, N._, N.D3, N._, N.C3, N._, N.G3, N._,
+             N.F3, N._, N.C3, N._, N.D3, N._, N.G3, N._, N.A3, N._, N.G3, N._, N.C3, N._, N.G3, N._],
+      leadType: "triangle"
+    },
+    // Sparkling crystal kalimba melody (Normal Jewel Cascade)
+    normal: {
+      tempoMs: 225,
+      lead: [N.G5, N.E5, N.C5, N.D5, N.E5, N.G5, N.A5, N._, N.C6, N.A5, N.G5, N.E5, N.D5, N.E5, N.G5, N._,
+             N.F5, N.D5, N.A4, N.C5, N.D5, N.F5, N.G5, N._, N.A5, N.G5, N.E5, N.D5, N.C5, N._, N.G4, N._],
+      bass: [N.C3, N._, N.E3, N.G3, N.A3, N._, N.E3, N._, N.F3, N._, N.A3, N.C4, N.G3, N._, N.D3, N._,
+             N.D3, N._, N.F3, N.A3, N.G3, N._, N.B3, N._, N.A3, N._, N.G3, N._, N.C3, N._, N.G3, N._],
+      leadType: "sine"
+    },
+    // Energetic heroic 3D Tower pentatonic groove (Hard 3D)
+    hard: {
+      tempoMs: 185,
+      lead: [N.A4, N.C5, N.E5, N.G5, N.A5, N._, N.G5, N.E5, N.D5, N.E5, N.G5, N.E5, N.C5, N._, N.A4, N._,
+             N.F5, N.E5, N.D5, N.C5, N.D5, N.E5, N.G5, N._, N.A5, N.G5, N.E5, N.D5, N.E5, N._, N.A4, N._],
+      bass: [N.A3, N.A3, N.E3, N._, N.A3, N.A3, N.G3, N._, N.F3, N.F3, N.C3, N._, N.G3, N.G3, N.E3, N._,
+             N.F3, N.F3, N.C3, N._, N.G3, N.G3, N.D3, N._, N.E3, N.G3, N.A3, N._, N.E3, N._, N.A3, N._],
+      leadType: "triangle"
+    }
+  };
 
   function ensureCtx() {
     if (!ctx) {
@@ -22,8 +65,13 @@ window.BlockAudio = (function () {
     return window.BlockState && window.BlockState.data.settings.sfx;
   }
 
+  function musicAllowed() {
+    return window.BlockState && window.BlockState.data.settings.music;
+  }
+
   function setMode(mode) {
-    activeMode = mode;
+    activeMode = mode || "classic";
+    if (musicAllowed()) startMusicLoop();
   }
 
   function playTone(freqStart, freqEnd, dur, type, vol, delaySec) {
@@ -43,6 +91,68 @@ window.BlockAudio = (function () {
     osc.start(t0);
     osc.stop(t0 + dur + 0.02);
   }
+
+  function playMusicNote(freq, dur, type, vol) {
+    if (!ctx || ctx.state !== "running" || !freq) return;
+    const t0 = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t0);
+    g.gain.setValueAtTime(0.0005, t0);
+    g.gain.linearRampToValueAtTime(vol, t0 + 0.018);
+    g.gain.exponentialRampToValueAtTime(0.0006, t0 + dur);
+    osc.connect(g);
+    g.connect(ctx.destination);
+    osc.start(t0);
+    osc.stop(t0 + dur + 0.02);
+  }
+
+  function startMusicLoop() {
+    if (musicTimer) { clearInterval(musicTimer); musicTimer = null; }
+    if (!musicAllowed()) return;
+
+    const track = TRACKS[activeMode] || TRACKS.classic;
+    musicStep = 0;
+
+    musicTimer = setInterval(() => {
+      if (!musicAllowed() || !ctx || ctx.state !== "running") return;
+      const len = track.lead.length;
+      const idx = musicStep % len;
+      musicStep++;
+
+      const leadF = track.lead[idx];
+      const bassF = track.bass[idx];
+      if (leadF) {
+        playMusicNote(leadF, 0.24, track.leadType, 0.042);
+        // Subtle soft octave shimmer on downbeats
+        if (idx % 4 === 0) playMusicNote(leadF * 0.5, 0.28, "sine", 0.018);
+      }
+      if (bassF) {
+        playMusicNote(bassF, 0.30, "sine", 0.048);
+      }
+    }, track.tempoMs);
+  }
+
+  function toggleMusic(enabled) {
+    if (musicTimer) { clearInterval(musicTimer); musicTimer = null; }
+    if (enabled) {
+      ensureCtx();
+      startMusicLoop();
+    }
+  }
+
+  // Auto-unlock audio & melody on the very first touch/click on iPhone/Android/PC!
+  function bindFirstGestureUnlock() {
+    const unlock = () => {
+      ensureCtx();
+      if (musicAllowed() && !musicTimer) startMusicLoop();
+    };
+    window.addEventListener("pointerdown", unlock, { passive: true });
+    window.addEventListener("touchstart", unlock, { passive: true });
+    window.addEventListener("keydown", unlock, { passive: true });
+  }
+  bindFirstGestureUnlock();
 
   function playMove() {
     if (activeMode === "classic") playTone(520, 360, 0.055, "square", 0.06);
@@ -66,7 +176,6 @@ window.BlockAudio = (function () {
     }
   }
 
-  // Crisp stone/ceramic brick clack impact
   function playBrickClack(delaySec, vol) {
     if (!sfxAllowed()) return;
     const c = ensureCtx();
@@ -86,23 +195,18 @@ window.BlockAudio = (function () {
     osc.stop(t0 + 0.055);
   }
 
-  // Heavy cinematic BOOM + Brick Shatter Crack + Rain of Falling Broken Bricks (matching Hard.mp4 "đùng đùng gạch bể rớt xuống")
   function playThunderousBrickExplosion(chainCount) {
     if (!sfxAllowed()) return;
     const c = ensureCtx();
     if (!c) return;
-
     const hits = Math.max(2, Math.min(4, (chainCount || 1) + 1));
 
     for (let h = 0; h < hits; h++) {
       const startDelay = h * 0.18;
       const t0 = c.currentTime + startDelay;
-
-      // 1. Deep chest-thumping sub-bass "ĐÙNG!" shockwave kick
       playTone(138 - h * 8, 28, 0.42, "sine", 0.42, startDelay);
       playTone(92, 26, 0.36, "sawtooth", 0.18, startDelay);
 
-      // 2. Explosive low-mid debris blast noise (distorted stone burst)
       const blastDur = 0.58;
       const len = Math.floor(c.sampleRate * blastDur);
       const buf = c.createBuffer(1, len, c.sampleRate);
@@ -112,7 +216,6 @@ window.BlockAudio = (function () {
         const p = i / len;
         const env = Math.pow(1 - p, 2.1);
         const raw = Math.random() * 2 - 1;
-        // Sharp crack transient in first 35ms, then heavy rumble
         lp = lp * (p < 0.06 ? 0.35 : 0.84) + raw * (p < 0.06 ? 0.65 : 0.16);
         ch[i] = Math.tanh(lp * 2.4) * env;
       }
@@ -133,13 +236,10 @@ window.BlockAudio = (function () {
       src.start(t0);
     }
 
-    // 3. Cascading rain of falling broken bricks clattering down from mid-air ("gạch bể rớt lạch cạch lốp bốp")
-    const rubbleCount = 24;
-    for (let i = 0; i < rubbleCount; i++) {
+    for (let i = 0; i < 24; i++) {
       const fallDelay = 0.08 + Math.random() * 0.85;
       const vol = 0.045 + Math.random() * 0.09 * (1 - fallDelay * 0.6);
       playBrickClack(fallDelay, vol);
-      // Secondary bounce on floor
       if (i % 2 === 0) {
         playTone(320 + Math.random() * 380, 110, 0.04, "square", vol * 0.45, fallDelay + 0.16);
       }
@@ -151,34 +251,30 @@ window.BlockAudio = (function () {
     const c = ensureCtx();
     if (!c) return;
     if (activeMode === "classic") {
-      // Punchy brick clear + ascending chord
       playTone(115, 36, 0.22, "sine", 0.24);
       [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
         playTone(f, f * 1.02, 0.18, "triangle", 0.11, idx * 0.035);
       });
     } else if (activeMode === "normal") {
-      // Sparkling crystal shatter + ascending chime + crisp rubble crackle
       const mult = Math.pow(1.059463, Math.min((combo || 1) * 2, 14));
       [659.25, 987.77, 1318.51].forEach((f, i) => {
         playTone(f * mult, f * mult * 1.01, 0.28, "sine", 0.13, i * 0.025);
       });
       for (let k = 0; k < 8; k++) playBrickClack(0.03 + k * 0.04, 0.06);
     } else {
-      // Hard 3D: Full cinematic ĐÙNG ĐÙNG brick explosion + falling rubble shower!
       playThunderousBrickExplosion(combo || 1);
     }
+  }
+
+  function playRiseRumble() {
+    if (!sfxAllowed()) return;
+    playTone(72, 118, 0.24, "triangle", 0.17);
+    playTone(55, 42, 0.28, "sine", 0.19, 0.04);
   }
 
   function playThunder() {
     if (!sfxAllowed() || !window.BlockState.data.settings.weather) return;
     playTone(88, 28, 0.95, "sine", 0.18);
-  }
-
-  // Deep mechanical stone heave when a new row/ring rises from underneath
-  function playRiseRumble() {
-    if (!sfxAllowed()) return;
-    playTone(72, 118, 0.24, "triangle", 0.17);
-    playTone(55, 42, 0.28, "sine", 0.19, 0.04);
   }
 
   function playGameOver(isRecord) {
@@ -212,19 +308,6 @@ window.BlockAudio = (function () {
       rainNode.start();
     }
     rainGain.gain.setTargetAtTime(conditionIndex === 2 ? 0.03 : 0.065, ctx.currentTime, 0.4);
-  }
-
-  function toggleMusic(enabled) {
-    if (musicInterval) { clearInterval(musicInterval); musicInterval = null; }
-    if (!enabled) return;
-    const scale = [261.63, 329.63, 392.0, 493.88, 392.0, 329.63];
-    let step = 0;
-    musicInterval = setInterval(() => {
-      if (!window.BlockState.data.settings.music || !ctx || ctx.state !== "running") return;
-      const f = scale[step % scale.length];
-      step++;
-      playTone(f * 0.5, f * 0.5, 1.3, "sine", 0.025);
-    }, 1500);
   }
 
   return {

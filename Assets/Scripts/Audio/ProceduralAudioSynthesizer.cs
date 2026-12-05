@@ -14,7 +14,8 @@ namespace BlockClassic.Audio
         VictoryFanfare,
         GameOverTone,
         WeatherRainLoop,
-        WeatherThunder
+        WeatherThunder,
+        MelodyLoop
     }
 
     /// <summary>
@@ -52,9 +53,34 @@ namespace BlockClassic.Audio
                     return GenerateFilteredNoise(1.5f, 0.14f);
                 case SynthSoundType.WeatherThunder:
                     return GenerateRingExplosion(1.1f);
+                case SynthSoundType.MelodyLoop:
+                    return GenerateMelodyLoop();
                 default:
                     return GenerateTone(440f, 440f, 0.1f, 0.2f, false);
             }
+        }
+
+        private static float[] GenerateMelodyLoop()
+        {
+            // Ultra-lightweight procedural chiptune/bell melody loop (zero MP3 file bloat)
+            float[] notes = new float[] { 659.25f, 783.99f, 880f, 783.99f, 659.25f, 587.33f, 523.25f, 587.33f };
+            float noteDur = 0.22f;
+            int stepSamples = (int)(SampleRate * noteDur);
+            float[] data = new float[stepSamples * notes.Length];
+            for (int n = 0; n < notes.Length; n++)
+            {
+                float f = notes[n];
+                float bass = f * 0.25f;
+                for (int i = 0; i < stepSamples; i++)
+                {
+                    float t = (float)i / stepSamples;
+                    float time = (float)i / SampleRate;
+                    float env = (float)Math.Exp(-t * 3.2);
+                    float s = (float)(Math.Sin(2.0 * Math.PI * f * time) * 0.22 + Math.Sin(2.0 * Math.PI * bass * time) * 0.18);
+                    data[n * stepSamples + i] = s * env;
+                }
+            }
+            return data;
         }
 
         private static float[] GenerateTone(float startFreq, float endFreq, float durationSec, float amp, bool soft)

@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=3" />
+  <link rel="stylesheet" href="styles.css?v=4" />
 </head>
 <body class="theme-obsidian_neon">
   <button id="btnToggleDevPanel" class="floating-pc-toggle" title="Ẩn hoặc hiện bảng điều khiển test trên PC">🛠️ Ẩn bảng Test PC</button>
@@ -204,6 +204,7 @@
                 <span>CẤP</span>
                 <strong id="hudLevel">1</strong>
               </div>
+              <button class="icon-btn voice-toggle-hud active" id="btnHudMusic" title="Bật/Tắt Nhạc Nền Melody">🎵</button>
               <button class="icon-btn voice-toggle-hud active" id="btnHudVoice" title="Bật/Tắt Giọng Mỏ Hỗn">🗣️</button>
               <div class="hud-mini-preview" title="Khối tiếp theo">
                 <span>TIẾP</span>
@@ -452,13 +453,13 @@
   </div>
 
   <script src="js/state.js"></script>
-  <script src="js/audio.js"></script>
+  <script src="js/audio.js?v=4"></script>
   <script src="js/voice.js"></script>
   <script src="js/weather.js"></script>
   <script src="js/modeClassic.js"></script>
   <script src="js/modeNormal.js"></script>
   <script src="js/modeHard3D.js"></script>
-    <script src="js/app.js"></script>
+  <script src="js/app.js?v=4"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {
