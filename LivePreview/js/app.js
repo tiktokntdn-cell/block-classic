@@ -73,7 +73,7 @@
       vipBtn.classList.remove("unlocked");
       vipBtn.textContent = "👑 VIP";
       premSub.textContent = "Gỡ quảng cáo";
-      buyBtn.textContent = "💎 Mở Khóa Premium — 49.000đ ($1.99)";
+      buyBtn.textContent = "💎 Mở Khóa Premium — 119.000đ ($4.99)";
       buyBtn.disabled = false;
       devAds.textContent = "Test Mode";
     }

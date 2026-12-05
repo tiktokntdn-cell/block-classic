@@ -70,7 +70,9 @@ namespace BlockClassic.Core
         public const string OpenMeteoEndpoint = "https://api.open-meteo.com/v1/forecast";
         public const int WeatherRefreshIntervalSeconds = 900; // 15 minutes
 
-        // IAP Product IDs
+        // IAP Product IDs & Reference Pricing
         public const string ProductRemoveAdsPremium = "com.blockclassicstudio.blockclassic.premium_remove_ads";
+        public const string PremiumPriceUsdLabel = "$4.99";
+        public const string PremiumPriceVndLabel = "119.000đ";
     }
 }

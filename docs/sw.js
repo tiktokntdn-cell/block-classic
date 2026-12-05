@@ -1,4 +1,4 @@
-const CACHE_NAME = "block-classic-pwa-v1";
+const CACHE_NAME = "block-classic-pwa-v2";
 const ASSETS = [
   "./",
   "./index.html",
