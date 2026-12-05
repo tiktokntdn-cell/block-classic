@@ -21,13 +21,16 @@ namespace BlockClassic.Audio
         private readonly Random _rng;
         private int _lastIndex = -1;
 
+        public const float KidVoicePitch = 1.75f;
+        public const float KidVoiceRate = 1.15f;
+
         private static readonly string[] SingleLines = new string[]
         {
-            "Ủa tưởng sao, hóa ra cũng biết xếp đó chớ!",
-            "Ăn may một hàng thôi, đừng vội gáy nha bạn ei!",
-            "Ồ ghê dữ thần, mới xóa một hàng mà mặt vênh rồi kìa!",
-            "Tay cũng lẹ đó, mỗi tội còn hơi run nhẹ nha!",
-            "Bay màu một hàng! Tiếp đi, ngại gì vết bẩn!"
+            "Hihi, xếp cũng được đó chớ! Mới có một hàng à nha!",
+            "Ủa tưởng sao, hóa ra cũng biết xếp giống con đó hihi!",
+            "Ăn may một hàng thôi, đừng vội gáy sớm nha!",
+            "Lêu lêu, mới xóa có một hàng mà mặt vênh rồi kìa!",
+            "Bay màu một hàng! Tiếp đi, ngại gì vết bẩn hihi!"
         };
 
         private static readonly string[] ComboLines = new string[]
