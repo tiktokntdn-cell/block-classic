@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <title>BLOCK CLASSIC — 3D Tower & Jewel</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./icon-512.png" />
@@ -465,6 +465,17 @@
         navigator.serviceWorker.register('./sw.js').catch(function () {});
       });
     }
+    // Show clean 1-line iPhone Safari "Add to Home Screen" helper when opened on iPhone browser
+    (function () {
+      var isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+      var isStandalone = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+      if (isIOS && !isStandalone) {
+        var tip = document.createElement('div');
+        tip.className = 'ios-install-tip';
+        tip.innerHTML = '<span>📲 Cài như App thật: bấm nút <b>Chia sẻ (⬆️)</b> dưới đáy Safari → chọn <b>"Thêm vào MH chính"</b></span><button onclick="this.parentElement.remove()">Đã hiểu</button>';
+        document.body.appendChild(tip);
+      }
+    })();
   </script>
 </body>
 </html>

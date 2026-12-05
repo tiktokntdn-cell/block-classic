@@ -968,10 +968,42 @@ body {
 
 @media (max-width: 740px) {
   .dev-inspector, .floating-pc-toggle { display: none !important; }
-  .smartphone-shell { padding: 0; background: none; box-shadow: none; }
+  .smartphone-shell { padding: 0; background: none; box-shadow: none; width: 100vw; height: 100dvh; }
   .hw-btn, .mobile-status-bar, .home-indicator-wrap { display: none; }
-  .phone-bezel { padding: 0; border-radius: 0; }
-  .phone-frame { width: 100vw; height: 100vh; border-radius: 0; }
-  .screen { padding-top: 0; padding-bottom: 0; }
-  .workspace-stage { padding: 0; }
+  .phone-bezel { padding: 0; border-radius: 0; width: 100%; height: 100%; }
+  .phone-frame { width: 100vw; height: 100dvh; border-radius: 0; }
+  .screen {
+    padding-top: max(8px, env(safe-area-inset-top));
+    padding-bottom: max(6px, env(safe-area-inset-bottom));
+  }
+  .workspace-stage { padding: 0; height: 100dvh; }
+}
+
+.ios-install-tip {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  z-index: 99;
+  background: rgba(15, 23, 42, 0.96);
+  border: 1.5px solid rgba(56, 189, 248, 0.65);
+  border-radius: 16px;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+  color: #f8fafc;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+}
+.ios-install-tip button {
+  background: rgba(255, 255, 255, 0.14);
+  border: none;
+  color: #fff;
+  border-radius: 8px;
+  padding: 5px 9px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
 }
