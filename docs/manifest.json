@@ -1,0 +1,19 @@
+{
+  "name": "BLOCK CLASSIC — 3D Tower & Jewel",
+  "short_name": "Block Classic",
+  "description": "Game xếp gạch 3D với 3 chế độ chơi (Classic, Normal Jewel, Hard 3D Tower), thời tiết thời gian thực và giọng nói tiếng Việt siêu vui.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b1126",
+  "theme_color": "#0b1126",
+  "icons": [
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

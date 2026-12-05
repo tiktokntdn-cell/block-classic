@@ -1,0 +1,575 @@
+// Main UI & Game Loop Orchestrator for BLOCK CLASSIC Live Interactive Preview (10 Screens + Voice Taunts + QA)
+(function () {
+  const SCREENS = ["splash", "menu", "modes", "gameplay", "pause", "gameover", "achievements", "settings", "themes", "premium"];
+  let currentScreen = "splash";
+  let prevScreenBeforeSettings = "menu";
+  let activeModeName = "classic";
+  let activeGame = null;
+  let paused = false;
+
+  const gameCanvas = document.getElementById("gameCanvas");
+  const gameCtx = gameCanvas.getContext("2d");
+  const gameCanvas3D = document.getElementById("gameCanvas3D");
+  const nextCanvas = document.getElementById("nextPieceCanvas");
+  const nextCtx = nextCanvas.getContext("2d");
+
+  // Update smartphone status bar clock
+  function updateClock() {
+    const el = document.getElementById("sbClock");
+    if (!el) return;
+    const now = new Date();
+    el.textContent = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
+  }
+  updateClock();
+  setInterval(updateClock, 15000);
+
+  let toastTimer = null;
+  function showToast(msg) {
+    const el = document.getElementById("toastBanner");
+    el.textContent = msg;
+    el.classList.remove("hidden");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.add("hidden"), 2600);
+  }
+
+  function applyTheme(themeId) {
+    document.body.className = "theme-" + themeId;
+    const def = window.BlockState.THEMES.find(t => t.id === themeId) || window.BlockState.THEMES[0];
+    const lbl = document.getElementById("menuThemeLabel");
+    if (lbl) lbl.textContent = def.name.split(" ")[0];
+  }
+
+  function refreshAllUI() {
+    const d = window.BlockState.data;
+    document.getElementById("menuCoins").textContent = d.coins;
+    document.getElementById("modesCoins").textContent = d.coins;
+    document.getElementById("achCoins").textContent = d.coins;
+    document.getElementById("themesCoins").textContent = d.coins;
+
+    document.getElementById("bestClassicVal").textContent = window.BlockState.getBestClassicOverall().toLocaleString();
+    document.getElementById("bestNormalVal").textContent = d.bestNormal.toLocaleString();
+    document.getElementById("bestHardVal").textContent = d.bestHard.toLocaleString();
+    document.getElementById("cardBestClassic").textContent = window.BlockState.getBestClassicOverall().toLocaleString();
+    document.getElementById("cardBestNormal").textContent = d.bestNormal.toLocaleString();
+    document.getElementById("cardBestHard").textContent = d.bestHard.toLocaleString();
+    document.getElementById("menuAchCount").textContent = `${d.unlockedAchievements.length}/${window.BlockState.ACHIEVEMENTS.length}`;
+
+    const banner = document.getElementById("menuAdBanner");
+    const vipBtn = document.getElementById("menuVipBtn");
+    const premSub = document.getElementById("menuPremSub");
+    const buyBtn = document.getElementById("btnBuyPremium");
+    const devAds = document.getElementById("devAds");
+
+    if (d.isPremium) {
+      banner.classList.add("hidden");
+      vipBtn.classList.add("unlocked");
+      vipBtn.textContent = "👑 VIP ON";
+      premSub.textContent = "Đã mở khóa!";
+      buyBtn.textContent = "✅ ĐÃ MỞ KHÓA PREMIUM";
+      buyBtn.disabled = true;
+      devAds.textContent = "Removed (VIP)";
+    } else {
+      banner.classList.remove("hidden");
+      vipBtn.classList.remove("unlocked");
+      vipBtn.textContent = "👑 VIP";
+      premSub.textContent = "Gỡ quảng cáo";
+      buyBtn.textContent = "💎 Mở Khóa Premium — 49.000đ ($1.99)";
+      buyBtn.disabled = false;
+      devAds.textContent = "Test Mode";
+    }
+
+    document.getElementById("optSfx").checked = d.settings.sfx;
+    document.getElementById("optMusic").checked = d.settings.music;
+    document.getElementById("optWeather").checked = d.settings.weather;
+    document.getElementById("optVibration").checked = d.settings.vibration;
+    const vtOpt = document.getElementById("optVoiceTaunt");
+    if (vtOpt) vtOpt.checked = d.settings.voiceTaunt !== false;
+    const hudVoice = document.getElementById("btnHudVoice");
+    if (hudVoice) hudVoice.classList.toggle("active", d.settings.voiceTaunt !== false);
+
+    document.querySelectorAll("#classicDiffRow .diff-pill").forEach(btn => {
+      btn.classList.toggle("active", Number(btn.dataset.diff) === d.settings.classicDifficulty);
+    });
+
+    applyTheme(d.settings.activeTheme);
+    renderAchievementsList();
+    renderThemesList();
+  }
+
+  function renderAchievementsList() {
+    const box = document.getElementById("achievementsList");
+    const unlocked = window.BlockState.data.unlockedAchievements;
+    box.innerHTML = "";
+    window.BlockState.ACHIEVEMENTS.forEach(a => {
+      const done = unlocked.includes(a.id);
+      const card = document.createElement("div");
+      card.className = "ach-card" + (done ? " unlocked" : "");
+      card.innerHTML = `
+        <div>
+          <h4>${done ? "✅" : "🔒"} ${a.title}</h4>
+          <p>${a.desc}</p>
+        </div>
+        <div class="ach-reward">+${a.reward} 🪙</div>
+      `;
+      box.appendChild(card);
+    });
+  }
+
+  function renderThemesList() {
+    const box = document.getElementById("themesList");
+    const d = window.BlockState.data;
+    box.innerHTML = "";
+    window.BlockState.THEMES.forEach(t => {
+      const owned = d.unlockedThemes.includes(t.id);
+      const active = d.settings.activeTheme === t.id;
+      const card = document.createElement("div");
+      card.className = "theme-card";
+      card.innerHTML = `
+        <div class="theme-swatch" style="background:${t.grad}"></div>
+        <div class="theme-meta">
+          <h4>${t.name}</h4>
+          <p>${t.desc}</p>
+        </div>
+        <button class="theme-action-btn ${active ? "active" : ""}">
+          ${active ? "ĐANG DÙNG" : (owned ? "CHỌN" : `🔓 ${t.cost} 🪙`)}
+        </button>
+      `;
+      card.querySelector("button").addEventListener("click", () => {
+        if (!owned) {
+          if (d.coins < t.cost) {
+            showToast(`Còn thiếu ${t.cost - d.coins} xu!`);
+            return;
+          }
+          d.coins -= t.cost;
+          d.unlockedThemes.push(t.id);
+          showToast(`Đã mở khóa chủ đề ${t.name}!`);
+        }
+        d.settings.activeTheme = t.id;
+        window.BlockState.save();
+        refreshAllUI();
+      });
+      box.appendChild(card);
+    });
+  }
+
+  function navigateTo(screen) {
+    if (!SCREENS.includes(screen)) return;
+    if (screen === "settings") prevScreenBeforeSettings = currentScreen === "pause" ? "pause" : "menu";
+    if (screen !== "gameplay") paused = true;
+
+    currentScreen = screen;
+    SCREENS.forEach(s => {
+      const el = document.getElementById("screen-" + s);
+      if (!el) return;
+      if (s === screen) el.classList.add("active");
+      else if (screen === "pause" && s === "gameplay") el.classList.add("active");
+      else el.classList.remove("active");
+    });
+    document.getElementById("devScreen").textContent = screen;
+    if (screen === "gameplay") resizeGameCanvas();
+    if (screen === "menu" || screen === "modes" || screen === "achievements" || screen === "themes") refreshAllUI();
+  }
+
+  function resizeGameCanvas() {
+    const activeEl = (activeModeName === "hard") ? gameCanvas3D : gameCanvas;
+    const rect = activeEl.getBoundingClientRect();
+    if (rect.width > 10 && rect.height > 10) {
+      if (activeModeName !== "hard") {
+        gameCanvas.width = Math.floor(rect.width);
+        gameCanvas.height = Math.floor(rect.height);
+      }
+    }
+  }
+
+  function showCombo(text) {
+    const el = document.getElementById("comboPopup");
+    el.textContent = text;
+    el.classList.remove("hidden");
+    el.style.animation = "none";
+    void el.offsetWidth;
+    el.style.animation = "popBurst 0.85s ease-out";
+    setTimeout(() => el.classList.add("hidden"), 850);
+  }
+
+  function evaluateProgress(mode, score, units, level, combo, clearedNow) {
+    document.getElementById("hudScore").textContent = score.toLocaleString();
+    document.getElementById("hudUnits").textContent = units;
+    document.getElementById("hudLevel").textContent = level;
+
+    // Trigger Vietnamese sassy voice + speech bubble whenever rows/rings are cleared!
+    if (clearedNow > 0 && window.BlockVoice) {
+      window.BlockVoice.announceClear(clearedNow, combo);
+    }
+
+    const unlockCb = (def) => showToast(`🏆 Thành tích: ${def.title} (+${def.reward} 🪙)`);
+    if (clearedNow > 0) window.BlockState.unlockAchievement("first_clear", unlockCb);
+    if (mode === "classic") {
+      if (score >= 15) window.BlockState.unlockAchievement("classic_5k", unlockCb);
+      if (window.BlockState.data.settings.classicDifficulty === 2 && score >= 10) {
+        window.BlockState.unlockAchievement("classic_hard_master", unlockCb);
+      }
+    } else if (mode === "normal") {
+      if (combo >= 3) window.BlockState.unlockAchievement("normal_cascade_3", unlockCb);
+      if (score >= 20) window.BlockState.unlockAchievement("normal_10k", unlockCb);
+    } else if (mode === "hard") {
+      if (clearedNow >= 1) window.BlockState.unlockAchievement("hard_first_ring", unlockCb);
+      if (clearedNow >= 2) window.BlockState.unlockAchievement("hard_chain_rings", unlockCb);
+      window.BlockState.data.totalHardRings += clearedNow;
+      if (window.BlockState.data.totalHardRings >= 10) window.BlockState.unlockAchievement("hard_10_rings", unlockCb);
+      window.BlockState.save();
+    }
+  }
+
+  function startMode(mode) {
+    window.BlockAudio.ensureCtx();
+    window.BlockAudio.setMode(mode);
+    activeModeName = mode;
+    paused = false;
+
+    const callbacks = {
+      onCombo: showCombo,
+      onProgress: (score, units, level, combo, clearedNow) => evaluateProgress(mode, score, units, level, combo, clearedNow),
+      onGameOver: (finalScore) => handleGameOver(mode, finalScore)
+    };
+
+    const unitLabel = document.getElementById("hudUnitLabel");
+    const hardHint = document.getElementById("hardHint");
+
+    if (mode === "classic") {
+      gameCanvas.classList.remove("hidden");
+      gameCanvas3D.classList.add("hidden");
+      const diff = window.BlockState.data.settings.classicDifficulty;
+      activeGame = new window.ModeClassic.ClassicGame(diff, callbacks);
+      unitLabel.textContent = "HÀNG";
+      hardHint.classList.add("hidden");
+      document.getElementById("pauseModeLabel").textContent = `Classic (${["Easy", "Normal", "Hard"][diff]})`;
+    } else if (mode === "normal") {
+      gameCanvas.classList.remove("hidden");
+      gameCanvas3D.classList.add("hidden");
+      activeGame = new window.ModeNormal.NormalJewelGame(callbacks);
+      unitLabel.textContent = "HÀNG";
+      hardHint.classList.add("hidden");
+      document.getElementById("pauseModeLabel").textContent = "Normal • Đá Quý Đa Tầng";
+    } else {
+      gameCanvas.classList.add("hidden");
+      gameCanvas3D.classList.remove("hidden");
+      activeGame = new window.ModeHard3D.Hard3DMahjongTower(callbacks);
+      unitLabel.textContent = "VÒNG";
+      hardHint.classList.remove("hidden");
+      document.getElementById("pauseModeLabel").textContent = "Hard • Tháp Trụ 3D WebGL";
+    }
+
+    document.getElementById("hudScore").textContent = "0";
+    document.getElementById("hudUnits").textContent = "0";
+    document.getElementById("hudLevel").textContent = "1";
+    navigateTo("gameplay");
+  }
+
+  function handleGameOver(mode, finalScore) {
+    const diff = window.BlockState.data.settings.classicDifficulty;
+    const isRecord = window.BlockState.recordScore(mode, finalScore, diff);
+    if (window.BlockState.data.totalGames >= 10) window.BlockState.unlockAchievement("veteran_10");
+
+    window.BlockAudio.playGameOver(isRecord);
+    if (window.BlockVoice) {
+      window.BlockVoice.speak(isRecord ? "record" : "gameover", true);
+    }
+
+    document.getElementById("goFinalScore").textContent = finalScore.toLocaleString();
+    document.getElementById("goRecordBadge").classList.toggle("hidden", !isRecord);
+    const best = mode === "classic" ? window.BlockState.getBestClassicOverall()
+               : (mode === "normal" ? window.BlockState.data.bestNormal : window.BlockState.data.bestHard);
+    document.getElementById("goModeBest").textContent = "Kỷ lục: " + best.toLocaleString();
+    navigateTo("gameover");
+
+    if (!window.BlockState.data.isPremium) {
+      window.BlockState.data.matchesSinceAd++;
+      if (window.BlockState.data.matchesSinceAd >= 2) {
+        window.BlockState.data.matchesSinceAd = 0;
+        document.getElementById("interstitialOverlay").classList.remove("hidden");
+      }
+      window.BlockState.save();
+    }
+  }
+
+  // Bind UI buttons
+  document.querySelectorAll("[data-nav]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      window.BlockAudio.ensureCtx();
+      const target = btn.dataset.nav;
+      if (btn.id === "btnSettingsBack") navigateTo(prevScreenBeforeSettings);
+      else navigateTo(target);
+    });
+  });
+
+  document.querySelectorAll("#classicDiffRow .diff-pill").forEach(btn => {
+    btn.addEventListener("click", () => {
+      window.BlockState.data.settings.classicDifficulty = Number(btn.dataset.diff);
+      window.BlockState.save();
+      refreshAllUI();
+    });
+  });
+
+  document.getElementById("launchClassicBtn").addEventListener("click", () => startMode("classic"));
+  document.getElementById("launchNormalBtn").addEventListener("click", () => startMode("normal"));
+  document.getElementById("launchHardBtn").addEventListener("click", () => startMode("hard"));
+  document.getElementById("devQuickClassic").addEventListener("click", () => startMode("classic"));
+  document.getElementById("devQuickNormal").addEventListener("click", () => startMode("normal"));
+  document.getElementById("devQuickHard").addEventListener("click", () => startMode("hard"));
+
+  document.getElementById("btnPauseGame").addEventListener("click", () => { paused = true; navigateTo("pause"); });
+  document.getElementById("btnResume").addEventListener("click", () => { paused = false; navigateTo("gameplay"); });
+  document.getElementById("btnRestart").addEventListener("click", () => startMode(activeModeName));
+  document.getElementById("btnQuitMenu").addEventListener("click", () => { activeGame = null; navigateTo("menu"); });
+  document.getElementById("btnReplay").addEventListener("click", () => startMode(activeModeName));
+
+  // HUD Voice Taunt quick toggle
+  document.getElementById("btnHudVoice").addEventListener("click", () => {
+    const next = !(window.BlockState.data.settings.voiceTaunt !== false);
+    window.BlockState.data.settings.voiceTaunt = next;
+    window.BlockState.save();
+    refreshAllUI();
+    showToast(next ? "🗣️ Đã BẬT Giọng Mỏ Hỗn!" : "🔇 Đã TẮT Giọng Nói");
+  });
+
+  // Toggle PC Test Panel visibility cleanly
+  const btnToggleDev = document.getElementById("btnToggleDevPanel");
+  const devPanel = document.getElementById("devInspector");
+  if (btnToggleDev && devPanel) {
+    btnToggleDev.addEventListener("click", () => {
+      const hidden = devPanel.classList.toggle("hidden");
+      btnToggleDev.textContent = hidden ? "🛠️ Hiện bảng Test PC" : "🛠️ Ẩn bảng Test PC";
+    });
+  }
+
+  // Trigger live 3-stage sequential Clear -> Fall -> Re-Check cascade demo in current mode!
+  const btnTestCascade = document.getElementById("devTestCascade");
+  if (btnTestCascade) {
+    btnTestCascade.addEventListener("click", () => {
+      window.BlockAudio.ensureCtx();
+      if (currentScreen !== "gameplay" || !activeGame) {
+        startMode("normal");
+      }
+      if (activeGame && activeGame.triggerCascadeDemo) {
+        paused = false;
+        activeGame.triggerCascadeDemo();
+        showToast("⛓️ Đang chạy chuỗi tuần tự: Hủy → Rơi khối dư → Hủy tiếp!");
+      }
+    });
+  }
+
+  // Test thunderous brick explosion + falling rubble SFX (+ live 3D visual wave if on Hard 3D!)
+  const btnTestBoom = document.getElementById("devTestBoom");
+  if (btnTestBoom) {
+    btnTestBoom.addEventListener("click", () => {
+      window.BlockAudio.ensureCtx();
+      window.BlockAudio.playThunderousBrickExplosion(3);
+      if (activeModeName === "hard" && activeGame && activeGame.queueRingWaveExplosion) {
+        activeGame.shake = 0.85;
+        const colors = Array.from({ length: window.ModeHard3D.COLS }, (_, i) => 1 + (i % 7));
+        activeGame.queueRingWaveExplosion(9, colors, 0);
+        activeGame.queueRingWaveExplosion(7, colors, 0.16);
+      }
+      window.BlockVoice.speak("mega", true);
+    });
+  }
+
+  // Dev & Settings voice test buttons
+  document.getElementById("btnTestVoiceLine").addEventListener("click", () => window.BlockVoice.speak("combo", true));
+  document.getElementById("devVoiceSingle").addEventListener("click", () => window.BlockVoice.speak("single", true));
+  document.getElementById("devVoiceCombo").addEventListener("click", () => window.BlockVoice.speak("combo", true));
+  document.getElementById("devVoiceMega").addEventListener("click", () => window.BlockVoice.speak("mega", true));
+  document.getElementById("devVoiceOver").addEventListener("click", () => window.BlockVoice.speak("gameover", true));
+
+  // Touch Controls
+  document.getElementById("ctrlLeft").addEventListener("click", () => { if (activeGame && !paused) activeGame.move(-1, 0); });
+  document.getElementById("ctrlRight").addEventListener("click", () => { if (activeGame && !paused) activeGame.move(1, 0); });
+  document.getElementById("ctrlDown").addEventListener("click", () => { if (activeGame && !paused) activeGame.move(0, -1); });
+  document.getElementById("ctrlRotate").addEventListener("click", () => { if (activeGame && !paused) activeGame.rotate(); });
+  document.getElementById("ctrlDrop").addEventListener("click", () => { if (activeGame && !paused) activeGame.hardDrop(); });
+
+  // Pointer drag to orbit 3D Tower smoothly
+  let dragging = false, lastX = 0;
+  gameCanvas.addEventListener("pointerdown", (e) => { dragging = true; lastX = e.clientX; });
+  gameCanvas3D.addEventListener("pointerdown", (e) => { dragging = true; lastX = e.clientX; });
+  window.addEventListener("pointermove", (e) => {
+    if (!dragging || currentScreen !== "gameplay" || paused) return;
+    const dx = e.clientX - lastX;
+    lastX = e.clientX;
+    if (activeModeName === "hard" && activeGame && activeGame.orbitDrag) {
+      activeGame.orbitDrag(dx * 0.012);
+    }
+  });
+  window.addEventListener("pointerup", () => { dragging = false; });
+
+  // Keyboard Controls
+  window.addEventListener("keydown", (e) => {
+    if (currentScreen !== "gameplay" || paused || !activeGame) return;
+    if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") { e.preventDefault(); activeGame.move(-1, 0); }
+    else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") { e.preventDefault(); activeGame.move(1, 0); }
+    else if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") { e.preventDefault(); activeGame.move(0, -1); }
+    else if (e.key === "ArrowUp" || e.key === "w" || e.key === "W") { e.preventDefault(); activeGame.rotate(); }
+    else if (e.key === " ") { e.preventDefault(); activeGame.hardDrop(); }
+    else if ((e.key === "c" || e.key === "C") && activeGame.hold) { activeGame.hold(); }
+    else if (e.key === "Escape") { paused = true; navigateTo("pause"); }
+  });
+
+  // Settings & Weather
+  document.getElementById("optVoiceTaunt").addEventListener("change", (e) => {
+    window.BlockState.data.settings.voiceTaunt = e.target.checked;
+    window.BlockState.save();
+    refreshAllUI();
+  });
+  document.getElementById("optSfx").addEventListener("change", (e) => {
+    window.BlockState.data.settings.sfx = e.target.checked;
+    window.BlockState.save();
+  });
+  document.getElementById("optMusic").addEventListener("change", (e) => {
+    window.BlockState.data.settings.music = e.target.checked;
+    window.BlockState.save();
+    window.BlockAudio.toggleMusic(e.target.checked);
+  });
+  document.getElementById("optWeather").addEventListener("change", (e) => {
+    window.BlockState.data.settings.weather = e.target.checked;
+    window.BlockState.save();
+    window.BlockWeather.notifyUI();
+  });
+  document.getElementById("menuWeatherPill").style.cursor = "pointer";
+  document.getElementById("menuWeatherPill").addEventListener("click", async () => {
+    showToast("🌍 Đang đồng bộ thời tiết thực Open-Meteo...");
+    const res = await window.BlockWeather.syncWithGeolocation();
+    showToast(`Thời tiết: ${res.source}`);
+  });
+  document.getElementById("optVibration").addEventListener("change", (e) => {
+    window.BlockState.data.settings.vibration = e.target.checked;
+    window.BlockState.save();
+  });
+  document.getElementById("btnSyncWeatherNow").addEventListener("click", async () => {
+    showToast("Đang lấy thời tiết thực Open-Meteo...");
+    const res = await window.BlockWeather.syncWithGeolocation();
+    showToast(`Thời tiết: ${res.source}`);
+  });
+  document.querySelectorAll("[data-wpreview]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      window.BlockWeather.setVisualPreview(Number(btn.dataset.wpreview));
+      showToast("Đã bật xem thử hiệu ứng thời tiết");
+    });
+  });
+  document.getElementById("btnResetProgress").addEventListener("click", () => {
+    window.BlockState.reset();
+    refreshAllUI();
+    showToast("Đã đặt lại dữ liệu lưu offline.");
+  });
+
+  // Monetization
+  document.getElementById("btnRewardedAd").addEventListener("click", () => {
+    window.BlockState.data.coins += 50;
+    window.BlockState.save();
+    refreshAllUI();
+    showToast("🎬 Hoàn thành Test Rewarded Ad: +50 🪙!");
+  });
+  document.getElementById("btnCloseInterstitial").addEventListener("click", () => {
+    document.getElementById("interstitialOverlay").classList.add("hidden");
+  });
+  document.getElementById("btnBuyPremium").addEventListener("click", () => {
+    window.BlockState.data.isPremium = true;
+    window.BlockState.data.coins += 500;
+    window.BlockState.save();
+    refreshAllUI();
+    showToast("👑 Đã mở khóa Premium (Sandbox)! Gỡ toàn bộ Ads + 500 🪙");
+  });
+  document.getElementById("btnRestorePremium").addEventListener("click", () => {
+    showToast(window.BlockState.data.isPremium ? "Đã khôi phục Premium trên máy." : "Chưa có giao dịch Premium trước đó.");
+  });
+
+  // Runtime QA Self-Test Runner (verifies sequential Clear -> Fall -> Re-Check multi-stage cascade!)
+  document.getElementById("btnRunQaSelfTest").addEventListener("click", () => {
+    const logs = [];
+    const check = (cond, name) => logs.push(`${cond ? "[PASS]" : "[FAIL]"} ${name}`);
+    const stepSim = (g, steps) => { for (let i = 0; i < steps; i++) g.update(0.05); };
+
+    check(SCREENS.length === 10, "10 Premium UI screens + Titanium Phone Frame");
+
+    const cTest = new window.ModeClassic.ClassicGame(1, {});
+    cTest.triggerCascadeDemo();
+    check(cTest.phase === "CLEARING" && cTest.score === 1, "Mode 1 Classic Stage 1 CLEARING pauses before drop");
+    stepSim(cTest, 80); // Run full 3-stage sequential Clear -> Fall -> Clear -> Fall -> Clear!
+    check(cTest.score >= 3 && cTest.phase === "PLAYING", "Mode 1 Classic sequential 3-stage cascade (=3 pts)");
+
+    const nTest = new window.ModeNormal.NormalJewelGame({});
+    nTest.triggerCascadeDemo();
+    stepSim(nTest, 80);
+    check(nTest.score >= 3 && nTest.phase === "PLAYING", "Mode 2 Normal sequential 3-stage jewel cascade (=3 pts)");
+
+    const hTest = new window.ModeHard3D.Hard3DMahjongTower({});
+    hTest.triggerCascadeDemo();
+    stepSim(hTest, 90);
+    check(hTest.score >= 3 && hTest.phase === "PLAYING", "Mode 3 Hard 3D sequential 3-ring drop cascade (=3 pts)");
+
+    const line = window.BlockVoice.announceClear(2, 2);
+    check(typeof line === "string" && line.length > 5, "Vietnamese Sassy Voice & Taunt Bubble");
+    document.getElementById("qaLog").textContent = logs.join("\n");
+  });
+
+  // 60 FPS Render Loop
+  let lastTime = performance.now();
+  let fpsFrames = 0, fpsAccum = 0;
+
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+
+    fpsFrames++;
+    fpsAccum += dt;
+    if (fpsAccum >= 0.5) {
+      document.getElementById("devFps").textContent = Math.round(fpsFrames / fpsAccum);
+      fpsFrames = 0;
+      fpsAccum = 0;
+    }
+
+    window.BlockWeather.render(dt);
+
+    if (currentScreen === "gameplay" && activeGame) {
+      if (!paused) activeGame.update(dt);
+      if (activeGame.getRiseProgress) {
+        const rp = activeGame.getRiseProgress();
+        const fill = document.getElementById("riseBarFill");
+        const txt = document.getElementById("riseTimerText");
+        const wrap = document.getElementById("riseBarWrap");
+        if (fill) fill.style.width = (rp.ratio * 100).toFixed(1) + "%";
+        if (txt) txt.textContent = rp.remaining.toFixed(1) + "s";
+        if (wrap) wrap.classList.toggle("urgent", rp.remaining <= 2.2);
+      }
+      if (activeModeName === "hard" && activeGame.renderWebGL) {
+        const rect = gameCanvas3D.getBoundingClientRect();
+        if (rect.width > 10 && rect.height > 10) {
+          activeGame.renderWebGL(gameCanvas3D, rect.width, rect.height);
+        }
+      } else {
+        activeGame.render(gameCtx, gameCanvas.width, gameCanvas.height);
+      }
+      if (activeGame.renderNext) activeGame.renderNext(nextCtx, nextCanvas.width, nextCanvas.height);
+    }
+
+    requestAnimationFrame(loop);
+  }
+
+  window.BlockWeather.init(document.getElementById("weatherCanvas"));
+  refreshAllUI();
+  window.BlockAudio.toggleMusic(window.BlockState.data.settings.music);
+  window.addEventListener("resize", () => { window.BlockWeather.resize(); resizeGameCanvas(); });
+
+  let prog = 0;
+  const splashTimer = setInterval(() => {
+    prog += 25;
+    document.getElementById("splashBar").style.width = Math.min(100, prog) + "%";
+    if (prog >= 100) {
+      clearInterval(splashTimer);
+      setTimeout(() => {
+        if (currentScreen === "splash") navigateTo("menu");
+      }, 280);
+    }
+  }, 220);
+
+  requestAnimationFrame(loop);
+})();

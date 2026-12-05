@@ -2,10 +2,469 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="refresh" content="0; url=privacy.html" />
-  <title>BLOCK CLASSIC — Support &amp; Privacy</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>BLOCK CLASSIC — 3D Tower & Jewel</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icon-512.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Block Classic" />
+  <meta name="theme-color" content="#0b1126" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
 </head>
-<body>
-  <p>Redirecting to <a href="privacy.html">BLOCK CLASSIC Privacy Policy</a>...</p>
+<body class="theme-obsidian_neon">
+  <button id="btnToggleDevPanel" class="floating-pc-toggle" title="Ẩn hoặc hiện bảng điều khiển test trên PC">🛠️ Ẩn bảng Test PC</button>
+  <div class="workspace-stage">
+    <!-- Realistic Titanium Smartphone Hardware Mockup (so user sees exact mobile layout) -->
+    <div class="smartphone-shell" id="smartphoneShell">
+      <!-- Hardware side buttons -->
+      <div class="hw-btn hw-mute"></div>
+      <div class="hw-btn hw-vol-up"></div>
+      <div class="hw-btn hw-vol-down"></div>
+      <div class="hw-btn hw-power"></div>
+
+      <div class="phone-bezel">
+        <div class="phone-frame" id="phoneFrame">
+          <!-- iOS / Smartphone Status Bar + Dynamic Island Safe Area -->
+          <div class="mobile-status-bar">
+            <span class="sb-time" id="sbClock">10:25</span>
+            <div class="dynamic-island">
+              <span class="di-camera"></span>
+            </div>
+            <div class="sb-icons">
+              <span class="sb-signal">5G</span>
+              <span class="sb-bat"><span class="sb-bat-fill"></span></span>
+            </div>
+          </div>
+
+          <!-- Real-Time Weather Animated Backdrop Canvas -->
+          <canvas id="weatherCanvas" class="weather-canvas"></canvas>
+
+          <!-- Global Toast Notification -->
+          <div id="toastBanner" class="toast-banner hidden"></div>
+
+          <!-- Comic Sassy Voice Taunt Speech Bubble ("Giọng Mỏ Hỗn") -->
+          <div id="tauntBubble" class="taunt-bubble"></div>
+
+          <!-- 1. SPLASH SCREEN -->
+          <section id="screen-splash" class="screen active">
+            <div class="splash-center">
+              <div class="splash-emblem">
+                <div class="emblem-tile t1"></div>
+                <div class="emblem-tile t2"></div>
+                <div class="emblem-tile t3"></div>
+                <div class="emblem-tile t4">3D</div>
+              </div>
+              <h1 class="brand-title">BLOCK <span>CLASSIC</span></h1>
+              <p class="brand-sub">3D TOWER • JEWEL CASCADE • CLASSIC</p>
+              <div class="splash-loader"><div class="splash-bar" id="splashBar"></div></div>
+              <div class="splash-ver">v1.1.0 • 3D Vibrant Edition + Giọng Mỏ Hỗn</div>
+            </div>
+          </section>
+
+          <!-- 2. MAIN MENU -->
+          <section id="screen-menu" class="screen">
+            <header class="top-bar">
+              <div class="weather-pill" id="menuWeatherPill" title="Real-Time Open-Meteo Weather">
+                <span class="w-icon" id="wIcon">☀️</span>
+                <div class="w-info">
+                  <span class="w-main" id="wMain">Syncing...</span>
+                  <span class="w-src" id="wSrc">Open-Meteo</span>
+                </div>
+              </div>
+              <div class="top-right-pills">
+                <div class="coin-pill"><span>🪙</span><strong id="menuCoins">150</strong></div>
+                <button class="vip-pill" id="menuVipBtn" data-nav="premium">👑 VIP</button>
+              </div>
+            </header>
+
+            <div class="menu-hero">
+              <div class="hero-emblem-mini">
+                <span class="cube-3d c-cyan"></span>
+                <span class="cube-3d c-gold"></span>
+                <span class="cube-3d c-pink"></span>
+                <span class="cube-3d c-mint"></span>
+              </div>
+              <div class="hero-badge" id="menuPremiumStatus">✨ 3D Vibrant Edition</div>
+              <h1 class="hero-title">BLOCK<br /><span>CLASSIC</span></h1>
+              <div class="weather-mood-banner" id="weatherMoodBanner">☀️ Nắng rực rỡ — Xếp gạch lấy năng lượng thôi!</div>
+
+              <div class="best-strip">
+                <div class="best-chip chip-c"><span>CLASSIC</span><strong id="bestClassicVal">0</strong></div>
+                <div class="best-chip chip-n"><span>NORMAL</span><strong id="bestNormalVal">0</strong></div>
+                <div class="best-chip chip-h"><span>HARD 3D</span><strong id="bestHardVal">0</strong></div>
+              </div>
+
+              <button class="btn-primary-glow btn-3d-juicy" id="btnPlayMain" data-nav="modes">
+                <span>▶ CHƠI NGAY</span>
+              </button>
+
+              <div class="menu-grid">
+                <button class="glass-card-btn" data-nav="achievements">
+                  <span class="card-ico">🏆</span>
+                  <span>Thành tích</span>
+                  <small id="menuAchCount">0/10</small>
+                </button>
+                <button class="glass-card-btn" data-nav="themes">
+                  <span class="card-ico">🎨</span>
+                  <span>Chủ đề</span>
+                  <small id="menuThemeLabel">Obsidian</small>
+                </button>
+                <button class="glass-card-btn" data-nav="settings">
+                  <span class="card-ico">⚙️</span>
+                  <span>Cài đặt</span>
+                  <small>Giọng &amp; Thời tiết</small>
+                </button>
+                <button class="glass-card-btn gold-card" data-nav="premium">
+                  <span class="card-ico">💎</span>
+                  <span>Premium</span>
+                  <small id="menuPremSub">Gỡ quảng cáo</small>
+                </button>
+              </div>
+            </div>
+
+            <!-- Test AdMob Banner Slot (hidden when Premium active) -->
+            <div class="admob-banner" id="menuAdBanner">
+              <span class="ad-tag">TEST AD</span>
+              <span>Google AdMob Test Banner</span>
+            </div>
+          </section>
+
+          <!-- 3. MODE SELECTION -->
+          <section id="screen-modes" class="screen">
+            <header class="sub-header">
+              <button class="icon-btn" data-nav="menu">←</button>
+              <h2>CHỌN CHẾ ĐỘ</h2>
+              <div class="coin-pill"><span>🪙</span><strong id="modesCoins">150</strong></div>
+            </header>
+
+            <div class="modes-list">
+              <!-- Mode 1: Classic -->
+              <div class="mode-card mode-classic">
+                <div class="mode-head">
+                  <div>
+                    <span class="mode-tag">MODE 1 • CỔ ĐIỂN HIỆN ĐẠI</span>
+                    <h3>CLASSIC</h3>
+                  </div>
+                  <div class="mode-best">Kỷ lục: <strong id="cardBestClassic">0</strong></div>
+                </div>
+                <p class="mode-desc">Xếp khối 3D nổi mượt mà với bóng định vị, giữ khối Hold &amp; 3 tốc độ.</p>
+                <div class="diff-row" id="classicDiffRow">
+                  <button class="diff-pill" data-diff="0">Easy</button>
+                  <button class="diff-pill active" data-diff="1">Normal</button>
+                  <button class="diff-pill" data-diff="2">Hard</button>
+                </div>
+                <button class="btn-mode-launch btn-3d-juicy" id="launchClassicBtn">▶ CHƠI CLASSIC</button>
+              </div>
+
+              <!-- Mode 2: Normal (Normal.mp4) -->
+              <div class="mode-card mode-normal">
+                <div class="mode-head">
+                  <div>
+                    <span class="mode-tag jewel-tag">MODE 2 • ĐÁ QUÝ ĐA TẦNG</span>
+                    <h3>NORMAL</h3>
+                  </div>
+                  <div class="mode-best">Kỷ lục: <strong id="cardBestNormal">0</strong></div>
+                </div>
+                <p class="mode-desc">Khối đá quý vát cạnh phát sáng nhiều tầng, vỡ mảnh pha lê &amp; chuỗi combo rực rỡ.</p>
+                <button class="btn-mode-launch jewel-btn btn-3d-juicy" id="launchNormalBtn">▶ CHƠI NORMAL</button>
+              </div>
+
+              <!-- Mode 3: Hard 3D -->
+              <div class="mode-card mode-hard">
+                <div class="mode-head">
+                  <div>
+                    <span class="mode-tag jade-tag">MODE 3 • THÁP TRỤ 3D RỰC RỠ</span>
+                    <h3>HARD 3D</h3>
+                  </div>
+                  <div class="mode-best">Kỷ lục: <strong id="cardBestHard">0</strong></div>
+                </div>
+                <p class="mode-desc">Tháp trụ tròn 360° khối màu nổi 3D cực cháy, xoay tự do &amp; nổ tung vòng tròn vật lý!</p>
+                <button class="btn-mode-launch jade-btn btn-3d-juicy" id="launchHardBtn">▶ CHƠI HARD 3D</button>
+              </div>
+            </div>
+          </section>
+
+          <!-- 4. GAMEPLAY SCREEN -->
+          <section id="screen-gameplay" class="screen">
+            <header class="hud-bar">
+              <button class="icon-btn" id="btnPauseGame">⏸</button>
+              <div class="hud-stat">
+                <span>ĐIỂM</span>
+                <strong id="hudScore">0</strong>
+              </div>
+              <div class="hud-stat">
+                <span id="hudUnitLabel">HÀNG</span>
+                <strong id="hudUnits">0</strong>
+              </div>
+              <div class="hud-stat">
+                <span>CẤP</span>
+                <strong id="hudLevel">1</strong>
+              </div>
+              <button class="icon-btn voice-toggle-hud active" id="btnHudVoice" title="Bật/Tắt Giọng Mỏ Hỗn">🗣️</button>
+              <div class="hud-mini-preview" title="Khối tiếp theo">
+                <span>TIẾP</span>
+                <canvas id="nextPieceCanvas" width="42" height="32"></canvas>
+              </div>
+            </header>
+
+            <!-- Rising Row Pressure Countdown Bar -->
+            <div class="rise-bar-wrap" id="riseBarWrap">
+              <div class="rise-bar-head">
+                <span>⬆️ Đáy sắp trồi lên</span>
+                <strong id="riseTimerText">10.0s</strong>
+              </div>
+              <div class="rise-bar-track"><div class="rise-bar-fill" id="riseBarFill"></div></div>
+            </div>
+
+            <div class="gameplay-stage">
+              <canvas id="gameCanvas" class="game-canvas"></canvas>
+              <canvas id="gameCanvas3D" class="game-canvas hidden"></canvas>
+              <div id="comboPopup" class="combo-popup hidden">COMBO x2!</div>
+              <div id="hardHint" class="hard-hint hidden">Kéo tay hoặc bấm ◀ ▶ xoay tháp 360° • Lấp kín vòng để NỔ THÁP!</div>
+            </div>
+
+            <!-- Ergonomic Portrait Touch Controls -->
+            <div class="touch-controls">
+              <button class="ctrl-btn" id="ctrlLeft" title="Trái / Xoay trái">◀</button>
+              <button class="ctrl-btn" id="ctrlDown" title="Rơi nhanh">▼</button>
+              <button class="ctrl-btn accent" id="ctrlRotate" title="Xoay khối">⟳</button>
+              <button class="ctrl-btn" id="ctrlRight" title="Phải / Xoay phải">▶</button>
+              <button class="ctrl-btn drop-btn" id="ctrlDrop" title="Thả ngay">⤓ THẢ</button>
+            </div>
+          </section>
+
+          <!-- 5. PAUSE OVERLAY -->
+          <section id="screen-pause" class="screen modal-overlay">
+            <div class="modal-card">
+              <h2>Tạm Dừng</h2>
+              <p class="modal-sub" id="pauseModeLabel">Classic Mode</p>
+              <div class="modal-actions">
+                <button class="btn-primary-glow btn-3d-juicy" id="btnResume">▶ Tiếp Tục</button>
+                <button class="btn-secondary" id="btnRestart">↻ Chơi Lại</button>
+                <button class="btn-secondary" id="btnPauseSettings" data-nav="settings">⚙️ Cài Đặt</button>
+                <button class="btn-danger-ghost" id="btnQuitMenu">🏠 Màn Hình Chính</button>
+              </div>
+            </div>
+          </section>
+
+          <!-- 6. GAME OVER SCREEN -->
+          <section id="screen-gameover" class="screen modal-overlay">
+            <div class="modal-card">
+              <div class="record-badge hidden" id="goRecordBadge">✨ Kỷ lục mới!</div>
+              <h2>Kết Thúc</h2>
+              <div class="go-score-box">
+                <span>Điểm cuối cùng (1 hàng = 1 điểm)</span>
+                <strong id="goFinalScore">0</strong>
+                <small id="goModeBest">Kỷ lục: 0</small>
+              </div>
+              <div class="modal-actions">
+                <button class="btn-primary-glow btn-3d-juicy" id="btnReplay">↻ Chơi Lại Ván Mới</button>
+                <button class="btn-reward-ad" id="btnRewardedAd">🎬 Xem Test Ad (+50 🪙)</button>
+                <button class="btn-secondary" data-nav="modes">🎮 Đổi Chế Độ</button>
+                <button class="btn-danger-ghost" data-nav="menu">🏠 Màn Hình Chính</button>
+              </div>
+            </div>
+          </section>
+
+          <!-- Test Interstitial Overlay -->
+          <div id="interstitialOverlay" class="interstitial-overlay hidden">
+            <div class="interstitial-card">
+              <span class="ad-tag">ADMOB TEST INTERSTITIAL</span>
+              <h3>Quảng Cáo Thử Nghiệm</h3>
+              <p>Google Test Unit:<br /><code>ca-app-pub-3940256099942544/1033173712</code></p>
+              <p class="small-note">Không bao giờ hiện khi đang thao tác chơi. Nâng cấp Premium để tắt vĩnh viễn.</p>
+              <button class="btn-primary-glow" id="btnCloseInterstitial">Đóng Quảng Cáo ✕</button>
+            </div>
+          </div>
+
+          <!-- 7. ACHIEVEMENTS SCREEN -->
+          <section id="screen-achievements" class="screen">
+            <header class="sub-header">
+              <button class="icon-btn" data-nav="menu">←</button>
+              <h2>THÀNH TÍCH</h2>
+              <div class="coin-pill"><span>🪙</span><strong id="achCoins">150</strong></div>
+            </header>
+            <div class="scroll-list" id="achievementsList"></div>
+          </section>
+
+          <!-- 8. SETTINGS SCREEN -->
+          <section id="screen-settings" class="screen">
+            <header class="sub-header">
+              <button class="icon-btn" id="btnSettingsBack" data-nav="menu">←</button>
+              <h2>CÀI ĐẶT</h2>
+              <span class="spacer"></span>
+            </header>
+            <div class="scroll-list settings-list">
+              <div class="setting-row">
+                <div><strong>🗣️ Giọng Nói Mỏ Hỗn (Tiếng Việt)</strong><small>Cà khịa siêu vui khi xóa hàng &amp; combo</small></div>
+                <input type="checkbox" id="optVoiceTaunt" class="toggle-switch" checked />
+              </div>
+              <div class="setting-row">
+                <div><strong>Âm thanh hiệu ứng (SFX)</strong><small>Tiếng nổ khối, xoay gạch &amp; nhạc chuông</small></div>
+                <input type="checkbox" id="optSfx" class="toggle-switch" checked />
+              </div>
+              <div class="setting-row">
+                <div><strong>Nhạc nền</strong><small>Nhạc nền điện tử êm ái</small></div>
+                <input type="checkbox" id="optMusic" class="toggle-switch" checked />
+              </div>
+              <div class="setting-row">
+                <div><strong>Hiệu ứng thời tiết thực</strong><small>Nắng, mây, mưa, giông sét &amp; sao đêm</small></div>
+                <input type="checkbox" id="optWeather" class="toggle-switch" checked />
+              </div>
+              <div class="setting-row">
+                <div><strong>Rung phản hồi (Haptic)</strong><small>Rung nhẹ trên điện thoại khi thả khối</small></div>
+                <input type="checkbox" id="optVibration" class="toggle-switch" checked />
+              </div>
+
+              <div class="weather-panel-card">
+                <div class="wp-head">
+                  <strong>Thời Tiết Thực (Open-Meteo)</strong>
+                  <span class="source-chip" id="settingsWeatherSource">Offline Default</span>
+                </div>
+                <p id="settingsWeatherDesc">Bấm đồng bộ để lấy thời tiết theo vị trí hiện tại.</p>
+                <button class="btn-secondary" id="btnSyncWeatherNow">🌍 Đồng bộ thời tiết thực ngay</button>
+              </div>
+
+              <div class="weather-panel-card">
+                <div class="wp-head"><strong>Thử Hiệu Ứng Thời Tiết (QA Preview)</strong></div>
+                <div class="weather-preview-chips">
+                  <button class="chip-btn" data-wpreview="0">☀️ Nắng</button>
+                  <button class="chip-btn" data-wpreview="1">☁️ Mây</button>
+                  <button class="chip-btn" data-wpreview="2">🌧️ Mưa</button>
+                  <button class="chip-btn" data-wpreview="3">⛈️ Mưa to</button>
+                  <button class="chip-btn" data-wpreview="4">⚡ Giông</button>
+                  <button class="chip-btn" data-wpreview="5">🌙 Đêm</button>
+                </div>
+              </div>
+
+              <button class="btn-secondary" id="btnTestVoiceLine">🗣️ Nghe thử 1 câu cà khịa!</button>
+              <button class="btn-danger-ghost" id="btnResetProgress">🗑 Đặt lại dữ liệu offline</button>
+            </div>
+          </section>
+
+          <!-- 9. THEME SELECTION SCREEN -->
+          <section id="screen-themes" class="screen">
+            <header class="sub-header">
+              <button class="icon-btn" data-nav="menu">←</button>
+              <h2>CHỦ ĐỀ GIAO DIỆN</h2>
+              <div class="coin-pill"><span>🪙</span><strong id="themesCoins">150</strong></div>
+            </header>
+            <div class="scroll-list" id="themesList"></div>
+          </section>
+
+          <!-- 10. PREMIUM SCREEN -->
+          <section id="screen-premium" class="screen">
+            <header class="sub-header">
+              <button class="icon-btn" data-nav="menu">←</button>
+              <h2>PREMIUM VIP</h2>
+              <span class="spacer"></span>
+            </header>
+            <div class="premium-hero">
+              <div class="crown-orb">👑</div>
+              <h3>BLOCK CLASSIC PREMIUM</h3>
+              <p class="prem-sub">Mua 1 lần • Sở hữu vĩnh viễn • Không thu phí tháng</p>
+              <ul class="prem-perks">
+                <li>✅ Xóa vĩnh viễn toàn bộ Banner &amp; Interstitial Ads</li>
+                <li>✅ Tặng ngay +500 Xu mở khóa Chủ đề 3D</li>
+                <li>✅ Huy hiệu VIP Vương Miện độc quyền</li>
+                <li>✅ Chơi 100% Offline không cần mạng</li>
+              </ul>
+              <div class="sandbox-notice" id="iapSandboxNotice">
+                Chế độ Sandbox thử nghiệm: Mô phỏng thanh toán 1 lần khi chưa gắn khóa Google Play / App Store thật.
+              </div>
+              <button class="btn-primary-glow gold-glow btn-3d-juicy" id="btnBuyPremium">💎 Mở Khóa Premium — 49.000đ ($1.99)</button>
+              <button class="btn-secondary" id="btnRestorePremium">↻ Khôi phục giao dịch</button>
+            </div>
+          </section>
+
+          <!-- Bottom iOS Home Indicator Bar -->
+          <div class="home-indicator-wrap"><div class="home-indicator"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Side QA / Live Inspector Panel (PC ONLY - NEVER SHOWN ON MOBILE) -->
+    <aside class="dev-inspector" id="devInspector">
+      <div class="dev-title">🛠️ BẢNG TEST TRÊN PC</div>
+      <div class="dev-pc-note">Chỉ dùng để test nhanh trên máy tính — <b>KHÔNG hiển thị</b> trên điện thoại thật!</div>
+      <div class="dev-metrics">
+        <div><span>FPS</span><strong id="devFps">60</strong></div>
+        <div><span>MÀN HÌNH</span><strong id="devScreen">splash</strong></div>
+        <div><span>THỜI TIẾT</span><strong id="devWeather">Syncing</strong></div>
+        <div><span>QUẢNG CÁO</span><strong id="devAds">Test Mode</strong></div>
+      </div>
+      <div class="dev-section">
+        <div class="dev-label">Chuyển nhanh (10 Màn Hình)</div>
+        <div class="dev-btn-grid">
+          <button data-nav="splash">1.Splash</button>
+          <button data-nav="menu">2.Menu</button>
+          <button data-nav="modes">3.Modes</button>
+          <button id="devQuickClassic">4a.Classic</button>
+          <button id="devQuickNormal">4b.Normal</button>
+          <button id="devQuickHard">4c.Hard 3D</button>
+          <button data-nav="achievements">7.Thành tích</button>
+          <button data-nav="settings">8.Cài đặt</button>
+          <button data-nav="themes">9.Chủ đề</button>
+          <button data-nav="premium">10.VIP</button>
+        </div>
+      </div>
+      <div class="dev-section">
+        <div class="dev-label">Đổi Giao Diện Theo Thời Tiết</div>
+        <div class="dev-btn-grid">
+          <button data-wpreview="0">☀️ Trời Nắng</button>
+          <button data-wpreview="1">☁️ Nhiều Mây</button>
+          <button data-wpreview="2">🌧️ Trời Mưa</button>
+          <button data-wpreview="3">⛈️ Mưa Lớn</button>
+          <button data-wpreview="4">⚡ Giông Bão</button>
+          <button data-wpreview="5">🌙 Đêm Sao</button>
+        </div>
+      </div>
+      <div class="dev-section">
+        <div class="dev-label">Thử Hiệu Ứng, Chuỗi Rơi &amp; Giọng Mỏ Hỗn</div>
+        <div class="dev-btn-grid">
+          <button id="devTestCascade">⛓️ Chuỗi rơi 3 tầng</button>
+          <button id="devTestBoom">💥 Nổ gạch đùng đùng</button>
+          <button id="devVoiceSingle">😏 Xóa 1 hàng</button>
+          <button id="devVoiceCombo">😈 Combo gắt</button>
+          <button id="devVoiceMega">🔥 Nổ tung trời</button>
+          <button id="devVoiceOver">🤡 Cà khịa thua</button>
+        </div>
+      </div>
+      <div class="dev-section">
+        <div class="dev-label">Điều khiển</div>
+        <p class="dev-help">
+          <b>← / → hoặc A / D</b>: Di chuyển / Xoay tháp 3D<br />
+          <b>↑ / W</b>: Xoay khối<br />
+          <b>↓ / S</b>: Rơi nhanh<br />
+          <b>Space</b>: Thả ngay / Kích nổ vòng<br />
+          <b>Kéo chuột</b>: Xoay tháp 3D tự do 360°
+        </p>
+      </div>
+      <div class="dev-section">
+        <button class="dev-qa-btn" id="btnRunQaSelfTest">🧪 Chạy QA Self-Check</button>
+        <pre id="qaLog" class="qa-log">Ready.</pre>
+      </div>
+    </aside>
+  </div>
+
+  <script src="js/state.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/voice.js"></script>
+  <script src="js/weather.js"></script>
+  <script src="js/modeClassic.js"></script>
+  <script src="js/modeNormal.js"></script>
+  <script src="js/modeHard3D.js"></script>
+    <script src="js/app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('./sw.js').catch(function () {});
+      });
+    }
+  </script>
 </body>
 </html>
