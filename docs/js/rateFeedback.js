@@ -68,7 +68,13 @@ window.BlockRateModal = (function () {
       ta.placeholder = en ? "Write your feedback or feature ideas here..." : "Viết góp ý hoặc ý tưởng tính năng mới tại đây...";
     }
     document.getElementById("btnRateLater").textContent = en ? "Maybe Later" : "Để Sau";
-    document.querySelectorAll("#rateTagRow .rate-tag").forEach(c => c.classList.remove("active"));
+    const tagKeys = ["rateTag1", "rateTag2", "rateTag3", "rateTag4"];
+    document.querySelectorAll("#rateTagRow .rate-tag").forEach((c, idx) => {
+      c.classList.remove("active");
+      if (window.BlockI18n && tagKeys[idx]) {
+        c.textContent = window.BlockI18n.t(tagKeys[idx]);
+      }
+    });
     renderStars();
     m.classList.remove("hidden");
   }

@@ -372,6 +372,24 @@ window.BlockWeather = (function () {
     bolts.push({ pts, alpha: 1.0 });
   }
 
+  function getLocalizedSource(src) {
+    if (!window.BlockI18n) return src;
+    if (src === "Thời tiết thực (GPS)") return window.BlockI18n.t("wSrcLiveGps");
+    if (src === "Thời tiết thực" || src === "Thời tiết thực (Khu vực)") return window.BlockI18n.t("wSrcLive");
+    if (src === "Lưu Offline") return window.BlockI18n.t("wSrcOffline");
+    if (src === "Xem thử thủ công") return window.BlockI18n.t("wSrcPreview");
+    if (src === "Mặc định Offline") return window.BlockI18n.t("wSrcDefault");
+    return window.BlockI18n.t("wSrcSyncing");
+  }
+
+  function getLocalizedCity(city) {
+    if (!window.BlockI18n) return city;
+    if (!city || city === "Đang định vị..." || city === "Đang lấy vị trí...") return window.BlockI18n.t("wCityLocating");
+    if (city === "Chế độ Offline") return window.BlockI18n.t("wCityOffline");
+    if (city === "Khu vực hiện tại" || city === "Vị trí gần nhất") return window.BlockI18n.t("wCityFallback");
+    return city;
+  }
+
   function notifyUI() {
     const iconEl = document.getElementById("wIcon");
     const mainEl = document.getElementById("wMain");
@@ -394,9 +412,10 @@ window.BlockWeather = (function () {
     const locMoods = (window.BlockI18n && window.BlockI18n.t("weatherMoods")) || MOODS;
     const wName = locNames[current.condition] || NAMES_VI[current.condition];
     const wMood = locMoods[current.condition] || MOODS[current.condition];
+    const locCity = getLocalizedCity(current.cityName);
 
     const tempStr = current.tempC !== null && current.tempC !== undefined ? ` ${Math.round(current.tempC)}°C` : "";
-    const shortCity = current.cityName ? current.cityName.split(",")[0] : "";
+    const shortCity = locCity ? locCity.split(",")[0] : "";
     const timeBadge = current.updatedTimeStr ? ` • ${current.updatedTimeStr}` : "";
 
     if (iconEl) iconEl.textContent = ICONS[current.condition];
@@ -408,14 +427,14 @@ window.BlockWeather = (function () {
     if (moodEl) {
       moodEl.textContent = current.isPreviewOverride
         ? `${wMood} (${lang === "en" ? "Preview" : "Đang xem thử"})`
-        : `📍 ${current.cityName}${tempStr} — ${wMood}`;
+        : `📍 ${locCity}${tempStr} — ${wMood}`;
     }
 
-    if (setSrc) setSrc.textContent = current.source;
+    if (setSrc) setSrc.textContent = getLocalizedSource(current.source);
     if (setDesc) {
       setDesc.textContent = lang === "en"
-        ? `📍 ${current.cityName} • ${wName}${tempStr} (Clouds ${current.cloudPct}%, Rain ${current.precipMm}mm) • Updated ${current.updatedTimeStr || "--:--"}`
-        : `📍 ${current.cityName} • ${wName}${tempStr} (Mây ${current.cloudPct}%, Mưa ${current.precipMm}mm) • Cập nhật lúc ${current.updatedTimeStr || "--:--"}`;
+        ? `📍 ${locCity} • ${wName}${tempStr} (Clouds ${current.cloudPct}%, Rain ${current.precipMm}mm) • Updated ${current.updatedTimeStr || "--:--"}`
+        : `📍 ${locCity} • ${wName}${tempStr} (Mây ${current.cloudPct}%, Mưa ${current.precipMm}mm) • Cập nhật lúc ${current.updatedTimeStr || "--:--"}`;
     }
     if (devW) devW.textContent = `${wName}${tempStr} (${shortCity})`;
 

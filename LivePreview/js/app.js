@@ -39,7 +39,17 @@
     document.body.className = "theme-" + themeId;
     const def = window.BlockState.THEMES.find(t => t.id === themeId) || window.BlockState.THEMES[0];
     const lbl = document.getElementById("menuThemeLabel");
-    if (lbl) lbl.textContent = def.name.split(" ")[0];
+    const isEn = window.BlockI18n && window.BlockI18n.getLang() === "en";
+    const tName = isEn ? def.name : (def.nameVi || def.name);
+    if (lbl) lbl.textContent = tName.split(" ").slice(0, 2).join(" ");
+  }
+
+  function tr(key, vars) {
+    let s = (window.BlockI18n && window.BlockI18n.t(key)) || key;
+    if (vars) {
+      Object.keys(vars).forEach(k => { s = s.replace("{" + k + "}", vars[k]); });
+    }
+    return s;
   }
 
   function refreshAllUI() {
@@ -64,21 +74,17 @@
     const devAds = document.getElementById("devAds");
 
     if (d.isPremium) {
-      banner.classList.add("hidden");
-      vipBtn.classList.add("unlocked");
-      vipBtn.textContent = "👑 VIP ON";
-      premSub.textContent = "Đã mở khóa!";
-      buyBtn.textContent = "✅ ĐÃ MỞ KHÓA PREMIUM";
-      buyBtn.disabled = true;
-      devAds.textContent = "Removed (VIP)";
+      if (banner) banner.classList.add("hidden");
+      if (vipBtn) { vipBtn.classList.add("unlocked"); vipBtn.textContent = "👑 VIP ON"; }
+      if (premSub) premSub.textContent = tr("cardPremUnlocked");
+      if (buyBtn) { buyBtn.textContent = tr("premBoughtBtn"); buyBtn.disabled = true; }
+      if (devAds) devAds.textContent = "Removed (VIP)";
     } else {
-      banner.classList.remove("hidden");
-      vipBtn.classList.remove("unlocked");
-      vipBtn.textContent = "👑 VIP";
-      premSub.textContent = "Gỡ quảng cáo";
-      buyBtn.textContent = "💎 Mở Khóa Premium — 119.000đ ($4.99)";
-      buyBtn.disabled = false;
-      devAds.textContent = "Test Mode";
+      if (banner) banner.classList.remove("hidden");
+      if (vipBtn) { vipBtn.classList.remove("unlocked"); vipBtn.textContent = "👑 VIP"; }
+      if (premSub) premSub.textContent = tr("cardPremSub");
+      if (buyBtn) { buyBtn.textContent = tr("premBuyBtn"); buyBtn.disabled = false; }
+      if (devAds) devAds.textContent = "Test Mode";
     }
 
     document.getElementById("optSfx").checked = d.settings.sfx;
@@ -180,19 +186,22 @@
   function renderThemesList() {
     const box = document.getElementById("themesList");
     const d = window.BlockState.data;
-    const lblActive = window.BlockI18n ? window.BlockI18n.t("themeActive") : "Đang dùng";
-    const lblUse = window.BlockI18n ? window.BlockI18n.t("themeUse") : "Chọn";
+    const isEn = window.BlockI18n && window.BlockI18n.getLang() === "en";
+    const lblActive = tr("themeActive");
+    const lblUse = tr("themeUse");
     box.innerHTML = "";
     window.BlockState.THEMES.forEach(t => {
       const owned = d.unlockedThemes.includes(t.id);
       const active = d.settings.activeTheme === t.id;
+      const tName = isEn ? t.name : (t.nameVi || t.name);
+      const tDesc = isEn ? t.desc : (t.descVi || t.desc);
       const card = document.createElement("div");
       card.className = "theme-card";
       card.innerHTML = `
         <div class="theme-swatch" style="background:${t.grad}"></div>
         <div class="theme-meta">
-          <h4>${t.name}</h4>
-          <p>${t.desc}</p>
+          <h4>${tName}</h4>
+          <p>${tDesc}</p>
         </div>
         <button class="theme-action-btn ${active ? "active" : ""}">
           ${active ? lblActive : (owned ? lblUse : `🔓 ${t.cost} 🪙`)}
@@ -201,12 +210,12 @@
       card.querySelector("button").addEventListener("click", () => {
         if (!owned) {
           if (d.coins < t.cost) {
-            showToast(`Còn thiếu ${t.cost - d.coins} xu!`);
+            showToast(tr("toastNeedCoins", { n: t.cost - d.coins }));
             return;
           }
           d.coins -= t.cost;
           d.unlockedThemes.push(t.id);
-          showToast(`Đã mở khóa chủ đề ${t.name}!`);
+          showToast(tr("toastUnlockedTheme", { name: tName }));
         }
         d.settings.activeTheme = t.id;
         window.BlockState.save();
@@ -285,7 +294,10 @@
     }
     if (level > lastSessionLevel) lastSessionLevel = level;
 
-    const unlockCb = (def) => showToast(`🏆 Thành tích: ${def.title} (+${def.reward} 🪙)`);
+    const unlockCb = (def) => {
+      const isEn = window.BlockI18n && window.BlockI18n.getLang() === "en";
+      showToast(tr("toastAchUnlock", { title: isEn && def.titleEn ? def.titleEn : def.title, reward: def.reward }));
+    };
     if (clearedNow > 0) window.BlockState.unlockAchievement("first_clear", unlockCb);
     if (mode === "classic") {
       if (score >= 15) window.BlockState.unlockAchievement("classic_5k", unlockCb);
@@ -330,7 +342,7 @@
       unitLabel.textContent = window.BlockI18n ? window.BlockI18n.t("hudLines") : "HÀNG";
       hardHint.classList.add("hidden");
       if (riseBarWrap) riseBarWrap.classList.add("hidden");
-      document.getElementById("pauseModeLabel").textContent = `Classic (${["Easy", "Normal", "Hard"][diff]})`;
+      document.getElementById("pauseModeLabel").textContent = `Classic (${[tr("diffEasy"), tr("diffNormal"), tr("diffHard")][diff]})`;
     } else if (mode === "normal") {
       gameCanvas.classList.remove("hidden");
       gameCanvas3D.classList.add("hidden");
@@ -338,7 +350,7 @@
       unitLabel.textContent = window.BlockI18n ? window.BlockI18n.t("hudLines") : "HÀNG";
       hardHint.classList.add("hidden");
       if (riseBarWrap) riseBarWrap.classList.remove("hidden");
-      document.getElementById("pauseModeLabel").textContent = "Normal • Jewel Cascade";
+      document.getElementById("pauseModeLabel").textContent = tr("pauseNormal");
     } else {
       gameCanvas.classList.add("hidden");
       gameCanvas3D.classList.remove("hidden");
@@ -346,7 +358,7 @@
       unitLabel.textContent = window.BlockI18n ? window.BlockI18n.t("hudRings") : "VÒNG";
       hardHint.classList.remove("hidden");
       if (riseBarWrap) riseBarWrap.classList.remove("hidden");
-      document.getElementById("pauseModeLabel").textContent = "Hard • 3D Cylinder Tower";
+      document.getElementById("pauseModeLabel").textContent = tr("pauseHard");
     }
 
     document.getElementById("hudScore").textContent = "0";
@@ -375,7 +387,7 @@
     document.getElementById("goRecordBadge").classList.toggle("hidden", !isRecord);
     const best = mode === "classic" ? window.BlockState.getBestClassicOverall()
                : (mode === "normal" ? window.BlockState.data.bestNormal : window.BlockState.data.bestHard);
-    document.getElementById("goModeBest").textContent = "Kỷ lục: " + best.toLocaleString();
+    document.getElementById("goModeBest").textContent = tr("bestLabel") + " " + best.toLocaleString();
     navigateTo("gameover");
     if (window.BlockRateModal) window.BlockRateModal.maybeAutoPrompt(window.BlockState.data.totalGames);
 
@@ -429,7 +441,7 @@
       window.BlockState.save();
       window.BlockAudio.toggleMusic(next);
       refreshAllUI();
-      showToast(next ? "🎵 Đã BẬT Nhạc Nền Melody!" : "🔇 Đã TẮT Nhạc Nền");
+      showToast(next ? tr("toastMusicOn") : tr("toastMusicOff"));
     });
   }
 
@@ -439,7 +451,7 @@
     window.BlockState.data.settings.voiceTaunt = next;
     window.BlockState.save();
     refreshAllUI();
-    showToast(next ? "🗣️ Đã BẬT Giọng Mỏ Hỗn!" : "🔇 Đã TẮT Giọng Nói");
+    showToast(next ? tr("toastVoiceOn") : tr("toastVoiceOff"));
   });
 
   // Toggle PC Test Panel visibility cleanly
@@ -463,7 +475,7 @@
       if (activeGame && activeGame.triggerCascadeDemo) {
         paused = false;
         activeGame.triggerCascadeDemo();
-        showToast("⛓️ Đang chạy chuỗi tuần tự: Hủy → Rơi khối dư → Hủy tiếp!");
+        showToast(tr("toastCascade"));
       }
     });
   }
@@ -519,14 +531,15 @@
     btnSaveLb.addEventListener("click", () => {
       const nEl = document.getElementById("lbPlayerName");
       const cEl = document.getElementById("lbCountrySelect");
+      const isEn = window.BlockI18n && window.BlockI18n.getLang() === "en";
       window.BlockState.data.playerProfile = {
-        name: (nEl && nEl.value.trim()) ? nEl.value.trim().slice(0, 18) : "Bạn",
+        name: (nEl && nEl.value.trim()) ? nEl.value.trim().slice(0, 18) : (isEn ? "Player" : "Bạn"),
         country: cEl ? cEl.value : "VN"
       };
       window.BlockState.save();
       renderLeaderboard();
       const cm = window.BlockState.getCountryMeta(window.BlockState.data.playerProfile.country);
-      showToast(`${cm.flag} ${window.BlockState.data.playerProfile.name} — Đã lưu hồ sơ!`);
+      showToast(`${cm.flag} ${window.BlockState.data.playerProfile.name} — ${tr("toastSavedProfile")}`);
     });
   }
 
@@ -652,7 +665,7 @@
     chip.addEventListener("click", async () => {
       const lat = Number(chip.dataset.lat), lon = Number(chip.dataset.lon), name = chip.dataset.name;
       closeLocationPicker();
-      showToast(`📍 Đang lấy thời tiết thực tại ${name}...`);
+      showToast(tr("toastLocFetching", { name }));
       const res = await window.BlockWeather.selectManualLocation(lat, lon, name);
       showToast(`📍 ${res.cityName}: ${res.tempC !== null ? Math.round(res.tempC) + "°C" : res.source}`);
     });
@@ -661,12 +674,12 @@
   async function runLocationSearch() {
     if (!locInput || !locResults) return;
     const q = locInput.value.trim();
-    if (q.length < 2) { showToast("Nhập ít nhất 2 ký tự (vd: Nhơn Trạch)"); return; }
+    if (q.length < 2) { showToast(tr("toastLocShort")); return; }
     locResults.classList.remove("hidden");
-    locResults.innerHTML = '<div class="small-note" style="margin:4px 0;">Đang tìm khu vực...</div>';
+    locResults.innerHTML = `<div class="small-note" style="margin:4px 0;">${tr("toastLocSearching")}</div>`;
     const items = await window.BlockWeather.searchLocations(q);
     if (!items.length) {
-      locResults.innerHTML = '<div class="small-note" style="margin:4px 0;">Không tìm thấy, thử gõ không dấu (vd: Nhon Trach).</div>';
+      locResults.innerHTML = `<div class="small-note" style="margin:4px 0;">${tr("toastLocNotFound")}</div>`;
       return;
     }
     locResults.innerHTML = "";
@@ -676,7 +689,7 @@
       b.textContent = `📍 ${item.name}${item.country ? " (" + item.country + ")" : ""}`;
       b.addEventListener("click", async () => {
         closeLocationPicker();
-        showToast(`📍 Đang lấy thời tiết thực tại ${item.name}...`);
+        showToast(tr("toastLocFetching", { name: item.name }));
         const res = await window.BlockWeather.selectManualLocation(item.lat, item.lon, item.name);
         showToast(`📍 ${res.cityName}: ${res.tempC !== null ? Math.round(res.tempC) + "°C" : res.source}`);
       });
@@ -692,7 +705,7 @@
   if (btnLocGps) {
     btnLocGps.addEventListener("click", async () => {
       closeLocationPicker();
-      showToast("📡 Đang định vị GPS thời tiết thực...");
+      showToast(tr("toastLocGps"));
       const res = await window.BlockWeather.syncAutoRealTime(true);
       showToast(`📍 ${res.cityName}: ${res.tempC !== null ? Math.round(res.tempC) + "°C" : res.source}`);
     });
@@ -705,7 +718,7 @@
   const btnBackLiveWeather = document.getElementById("btnBackLiveWeather");
   if (btnBackLiveWeather) {
     btnBackLiveWeather.addEventListener("click", async () => {
-      showToast("🌍 Đang cập nhật thời tiết thực tại khu vực đã chọn...");
+      showToast(tr("toastLocLiveBack"));
       const res = await window.BlockWeather.syncAutoRealTime(false);
       showToast(`📍 ${res.cityName}: ${res.tempC !== null ? Math.round(res.tempC) + "°C" : res.source}`);
     });
@@ -714,13 +727,13 @@
   document.querySelectorAll("[data-wpreview]").forEach(btn => {
     btn.addEventListener("click", () => {
       window.BlockWeather.setVisualPreview(Number(btn.dataset.wpreview));
-      showToast("Đã bật xem thử hiệu ứng thời tiết");
+      showToast(tr("toastPreviewW"));
     });
   });
   document.getElementById("btnResetProgress").addEventListener("click", () => {
     window.BlockState.reset();
     refreshAllUI();
-    showToast("Đã đặt lại dữ liệu lưu offline.");
+    showToast(tr("toastReset"));
   });
 
   // Monetization
@@ -728,7 +741,7 @@
     window.BlockState.data.coins += 50;
     window.BlockState.save();
     refreshAllUI();
-    showToast("🎬 Hoàn thành Test Rewarded Ad: +50 🪙!");
+    showToast(tr("toastAdReward"));
   });
   document.getElementById("btnCloseInterstitial").addEventListener("click", () => {
     document.getElementById("interstitialOverlay").classList.add("hidden");
@@ -738,10 +751,10 @@
     window.BlockState.data.coins += 500;
     window.BlockState.save();
     refreshAllUI();
-    showToast("👑 Đã mở khóa Premium (Sandbox)! Gỡ toàn bộ Ads + 500 🪙");
+    showToast(tr("toastPremBought"));
   });
   document.getElementById("btnRestorePremium").addEventListener("click", () => {
-    showToast(window.BlockState.data.isPremium ? "Đã khôi phục Premium trên máy." : "Chưa có giao dịch Premium trước đó.");
+    showToast(window.BlockState.data.isPremium ? tr("toastPremRestored") : tr("toastPremNone"));
   });
 
   // Runtime QA Self-Test Runner (verifies sequential Clear -> Fall -> Re-Check multi-stage cascade!)
@@ -750,7 +763,7 @@
     const check = (cond, name) => logs.push(`${cond ? "[PASS]" : "[FAIL]"} ${name}`);
     const stepSim = (g, steps) => { for (let i = 0; i < steps; i++) g.update(0.05); };
 
-    check(SCREENS.length === 10, "10 Premium UI screens + Titanium Phone Frame");
+    check(SCREENS.length === 11, "11 Premium UI screens + Global Leaderboard + Titanium Phone Frame");
 
     const cTest = new window.ModeClassic.ClassicGame(1, {});
     for (let x = 0; x < 10; x++) cTest.grid[0][x] = 1; // Full row 0

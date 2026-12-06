@@ -3,11 +3,11 @@ window.BlockState = (function () {
   const STORAGE_KEY = "block_classic_save_v2_1pt";
 
   const THEMES = [
-    { id: "obsidian_neon", name: "Obsidian Neon", desc: "Sleek glassmorphism with cyan & electric violet accents.", cost: 0, grad: "linear-gradient(135deg,#38bdf8,#a855f7)" },
-    { id: "royal_jewel", name: "Royal Jewel", desc: "Vibrant gemstone brilliance inspired by Normal Jewel Mode.", cost: 0, grad: "linear-gradient(135deg,#f59e0b,#ec4899)" },
-    { id: "jade_temple", name: "Jade Temple", desc: "Imperial ivory & jade ceramics from 3D Mahjong Tower.", cost: 250, grad: "linear-gradient(135deg,#10b981,#ef4444)" },
-    { id: "aurora_glass", name: "Aurora Borealis", desc: "Ethereal northern lights with frost crystal reflections.", cost: 450, grad: "linear-gradient(135deg,#2dd4bf,#818cf8)" },
-    { id: "solar_gold", name: "Solar Sovereign", desc: "Luxury black-and-gold studio aesthetic for champions.", cost: 750, grad: "linear-gradient(135deg,#fbbf24,#fb7185)" }
+    { id: "obsidian_neon", name: "Obsidian Neon", nameVi: "Hắc Diện Neon", desc: "Sleek glassmorphism with cyan & electric violet accents.", descVi: "Kính mờ hiện đại kết hợp ánh sáng xanh lam & tím neon rực rỡ.", cost: 0, grad: "linear-gradient(135deg,#38bdf8,#a855f7)" },
+    { id: "royal_jewel", name: "Royal Jewel", nameVi: "Đá Quý Hoàng Gia", desc: "Vibrant gemstone brilliance inspired by Normal Jewel Mode.", descVi: "Ánh sáng đá quý đa sắc lấp lánh cảm hứng từ chế độ Đá Quý.", cost: 0, grad: "linear-gradient(135deg,#f59e0b,#ec4899)" },
+    { id: "jade_temple", name: "Jade Temple", nameVi: "Đền Ngọc Bích", desc: "Imperial ivory & jade ceramics from 3D Mahjong Tower.", descVi: "Gốm ngọc bích & đỏ son hoàng gia lấy cảm hứng từ Tháp 3D.", cost: 250, grad: "linear-gradient(135deg,#10b981,#ef4444)" },
+    { id: "aurora_glass", name: "Aurora Borealis", nameVi: "Cực Quang Pha Lê", desc: "Ethereal northern lights with frost crystal reflections.", descVi: "Dải cực quang huyền ảo hòa quyện ánh pha lê băng giá.", cost: 450, grad: "linear-gradient(135deg,#2dd4bf,#818cf8)" },
+    { id: "solar_gold", name: "Solar Sovereign", nameVi: "Hoàng Kim Mặt Trời", desc: "Luxury black-and-gold studio aesthetic for champions.", descVi: "Phong cách đen vàng sang trọng dành riêng cho nhà vô địch.", cost: 750, grad: "linear-gradient(135deg,#fbbf24,#fb7185)" }
   ];
 
   const ACHIEVEMENTS = [
@@ -17,7 +17,7 @@ window.BlockState = (function () {
     { id: "normal_cascade_3", title: "Chuỗi Đá Quý x3", titleEn: "Jewel Cascade x3", desc: "Tạo chuỗi combo x3 liên hoàn ở chế độ Normal.", descEn: "Trigger a 3x chain cascade in Normal mode.", reward: 120 },
     { id: "normal_10k", title: "Vua Đá Quý", titleEn: "Jewel Monarch", desc: "Đạt 20 điểm ở chế độ Normal Jewel.", descEn: "Score 20 pts in Normal Jewel mode.", reward: 200 },
     { id: "hard_first_ring", title: "Phá Vòng 3D", titleEn: "3D Ring Breaker", desc: "Phá hủy vòng trụ 3D 360° đầu tiên ở Hard 3D.", descEn: "Destroy your first 360° ring in Hard 3D.", reward: 150 },
-    { id: "hard_chain_rings", title: "Động Đất Tháp 3D", titleEn: "Tower Quake", desc: "Phá 2+ vòng cùng lúc (+Chủ đề Jade Temple).", descEn: "Destroy 2+ rings at once (+Jade Temple theme).", reward: 250, unlockTheme: "jade_temple" },
+    { id: "hard_chain_rings", title: "Động Đất Tháp 3D", titleEn: "Tower Quake", desc: "Phá 2+ vòng cùng lúc (+Chủ đề Đền Ngọc Bích).", descEn: "Destroy 2+ rings at once (+Jade Temple theme).", reward: 250, unlockTheme: "jade_temple" },
     { id: "hard_10_rings", title: "Bậc Thầy Tháp 3D", titleEn: "3D Tower Master", desc: "Phá tổng cộng 10 vòng trụ 3D.", descEn: "Destroy 10 total 3D tower rings.", reward: 300 },
     { id: "weather_sync", title: "Thợ Săn Thời Tiết", titleEn: "Weather Hunter", desc: "Đồng bộ thời tiết thực tế từ Open-Meteo.", descEn: "Sync live real-time weather via Open-Meteo.", reward: 75 },
     { id: "veteran_10", title: "Chiến Binh Bền Bỉ", titleEn: "Dedicated Player", desc: "Hoàn thành 10 ván chơi.", descEn: "Complete 10 total matches.", reward: 200 }
@@ -217,8 +217,13 @@ window.BlockState = (function () {
       entries = (GLOBAL_BENCHMARKS[mode] || []).map(e => ({ name: e.name, country: e.country, score: e.score, isSelf: false }));
     }
 
+    const isEn = data.settings && data.settings.lang === "en";
+    const defSelfName = isEn ? "Player" : "Bạn";
+    const rawName = (prof.name && prof.name.trim()) ? prof.name.trim() : defSelfName;
+    const displaySelfName = (rawName === "Bạn" || rawName === "Player") ? defSelfName : rawName;
+
     entries.push({
-      name: (prof.name && prof.name.trim()) ? prof.name.trim() : "Bạn",
+      name: displaySelfName,
       country: prof.country || "VN",
       score: myScore,
       isSelf: true
