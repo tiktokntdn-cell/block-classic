@@ -30,16 +30,30 @@ namespace BlockClassic.Audio
             "Ủa tưởng sao, hóa ra cũng biết xếp giống con đó hihi!",
             "Ăn may một hàng thôi, đừng vội gáy sớm nha!",
             "Lêu lêu, mới xóa có một hàng mà mặt vênh rồi kìa!",
-            "Bay màu một hàng! Tiếp đi, ngại gì vết bẩn hihi!"
+            "Bay màu một hàng! Tiếp đi, ngại gì vết bẩn hihi!",
+            "Tay cũng lẹ đó, mỗi tội còn hơi run nhẹ nha!",
+            "Đỉnh quá luôn! Cố lên cố lên, sắp phá kỷ lục rồi đó!",
+            "Hay lắm luôn á! Tay nghề lên trình thấy rõ nha!",
+            "Bớt gáy lại nha, mới có một hàng thôi chứ chưa vô địch đâu!",
+            "Gà mờ mà cũng ăn được hàng luôn, kỳ tích xuất hiện rồi bà con ơi!",
+            "Ủa nay uống nhầm thuốc tăng lực hả mà xếp ghê vậy trời?!",
+            "Xuất sắc! Tiếp đà này là vô địch xóm luôn đó hihi!",
+            "Hên xui thôi, giỏi thì làm thêm hàng nữa coi nào!",
+            "Thôi đừng có chảnh nữa, xếp tiếp đi kìa hihi!"
         };
 
         private static readonly string[] ComboLines = new string[]
         {
-            "Úi giời ơi! Nay ăn gì mà tay múa ghê vậy cha nội?!",
-            "Nổ banh nóc! Coi chừng sập luôn cái điện thoại nha!",
-            "Combo tới công chuyện luôn! Xin phép quỳ lạy một cái!",
-            "Á à, nay nhập hồn cao thủ hả? Mười điểm không có nhưng!",
-            "Gắt quá gắt! Đánh kiểu này máy cũng muốn bỏ cuộc luôn á!"
+            "Ái chà chà! Nay ăn kẹo gì mà tay múa lẹ dữ vậy trời?!",
+            "Úi giời ơi nổ banh nóc! Coi chừng rớt luôn cái điện thoại kìa hihi!",
+            "Ghê dữ thần! Con cho mười điểm không có nhưng luôn nha!",
+            "Combo tới công chuyện! Thôi con xin phép bái phục một cái!",
+            "Gắt quá gắt! Đánh kiểu này máy cũng muốn bỏ cuộc luôn á!",
+            "Trình này không đùa được đâu, gáy to lên đi hihi!",
+            "Múa tay dữ quá coi chừng bể màn hình nha trời ơi!",
+            "Xếp đẹp như mơ, tới luôn bác tài ơi, không phanh luôn!",
+            "Đỉnh của chóp! Cả xóm phải gọi bằng sư phụ rồi đó!",
+            "Quá dữ luôn! Chơi kiểu này ai chơi lại nổi nữa trời?!"
         };
 
         private static readonly string[] MegaLines = new string[]
