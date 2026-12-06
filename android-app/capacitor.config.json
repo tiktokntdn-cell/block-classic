@@ -1,0 +1,14 @@
+{
+  "appId": "com.tiktokntdn.blockclassic",
+  "appName": "BLOCK CLASSIC",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "backgroundColor": "#070b1a",
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  }
+}

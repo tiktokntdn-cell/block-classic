@@ -1,0 +1,59 @@
+/* Native Android Fullscreen & Google Play v1.0 Clean Store Edition */
+html, body {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  display: block !important;
+  overscroll-behavior: none !important;
+  background: #070b1a !important;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.dev-inspector,
+.floating-pc-toggle,
+.hw-btn,
+.mobile-status-bar,
+.home-indicator-wrap,
+#btnInstallApp,
+#installGuideModal,
+#menuAdBanner,
+#interstitialOverlay,
+#btnRewardedAd,
+#menuVipBadge {
+  display: none !important;
+}
+.workspace-stage,
+.smartphone-shell,
+.phone-bezel,
+.phone-frame {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+.phone-frame {
+  background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-bot) 100%);
+}
+.screen {
+  padding-top: max(10px, env(safe-area-inset-top, 10px)) !important;
+  padding-bottom: 0 !important;
+}
+.touch-controls {
+  padding: 8px 10px max(14px, env(safe-area-inset-bottom, 14px)) !important;
+}
+.hard-hint {
+  top: 8px;
+  bottom: auto;
+  font-size: 10px;
+  padding: 4px 10px;
+}
