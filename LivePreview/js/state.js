@@ -23,6 +23,60 @@ window.BlockState = (function () {
     { id: "veteran_10", title: "Chiến Binh Bền Bỉ", titleEn: "Dedicated Player", desc: "Hoàn thành 10 ván chơi.", descEn: "Complete 10 total matches.", reward: 200 }
   ];
 
+  const COUNTRIES = [
+    { code: "VN", flag: "🇻🇳", nameVi: "Việt Nam", nameEn: "Vietnam" },
+    { code: "US", flag: "🇺🇸", nameVi: "Mỹ", nameEn: "USA" },
+    { code: "JP", flag: "🇯🇵", nameVi: "Nhật Bản", nameEn: "Japan" },
+    { code: "KR", flag: "🇰🇷", nameVi: "Hàn Quốc", nameEn: "South Korea" },
+    { code: "SG", flag: "🇸🇬", nameVi: "Singapore", nameEn: "Singapore" },
+    { code: "TH", flag: "🇹🇭", nameVi: "Thái Lan", nameEn: "Thailand" },
+    { code: "TW", flag: "🇹🇼", nameVi: "Đài Loan", nameEn: "Taiwan" },
+    { code: "GB", flag: "🇬🇧", nameVi: "Anh", nameEn: "UK" },
+    { code: "FR", flag: "🇫🇷", nameVi: "Pháp", nameEn: "France" },
+    { code: "DE", flag: "🇩🇪", nameVi: "Đức", nameEn: "Germany" },
+    { code: "AU", flag: "🇦🇺", nameVi: "Úc", nameEn: "Australia" },
+    { code: "CA", flag: "🇨🇦", nameVi: "Canada", nameEn: "Canada" },
+    { code: "BR", flag: "🇧🇷", nameVi: "Brazil", nameEn: "Brazil" },
+    { code: "ID", flag: "🇮🇩", nameVi: "Indonesia", nameEn: "Indonesia" },
+    { code: "PH", flag: "🇵🇭", nameVi: "Philippines", nameEn: "Philippines" },
+    { code: "IN", flag: "🇮🇳", nameVi: "Ấn Độ", nameEn: "India" }
+  ];
+
+  // Global Benchmark Champions across 3 modes (so players immediately see country flags & climb to #1!)
+  const GLOBAL_BENCHMARKS = {
+    classic: [
+      { name: "MinhTuan_VN", country: "VN", score: 22 },
+      { name: "SakuraBlocks", country: "JP", score: 18 },
+      { name: "AlexStacker", country: "US", score: 15 },
+      { name: "JiHoon_KR", country: "KR", score: 12 },
+      { name: "ChloeSG", country: "SG", score: 9 },
+      { name: "NongBeam", country: "TH", score: 6 },
+      { name: "LucasFR", country: "FR", score: 4 }
+    ],
+    normal: [
+      { name: "JewelQueen_JP", country: "JP", score: 26 },
+      { name: "HoangNam99", country: "VN", score: 21 },
+      { name: "LiamAU", country: "AU", score: 17 },
+      { name: "Hana_KR", country: "KR", score: 14 },
+      { name: "MayaUS", country: "US", score: 10 },
+      { name: "WeiChen_TW", country: "TW", score: 7 },
+      { name: "SofiaBR", country: "BR", score: 4 }
+    ],
+    hard: [
+      { name: "TowerKing_KR", country: "KR", score: 20 },
+      { name: "QuocBao_DN", country: "VN", score: 16 },
+      { name: "Kenji3D", country: "JP", score: 13 },
+      { name: "MaxDE", country: "DE", score: 10 },
+      { name: "EmmaUK", country: "GB", score: 7 },
+      { name: "NoahCA", country: "CA", score: 5 },
+      { name: "RinaID", country: "ID", score: 3 }
+    ]
+  };
+
+  function getCountryMeta(code) {
+    return COUNTRIES.find(c => c.code === code) || COUNTRIES[0];
+  }
+
   function detectDefaultLang() {
     try {
       const nav = (navigator.language || "vi").toLowerCase();
@@ -33,6 +87,7 @@ window.BlockState = (function () {
   }
 
   function defaultData() {
+    const defLang = detectDefaultLang();
     return {
       bestClassic: [0, 0, 0],
       bestNormal: 0,
@@ -46,8 +101,12 @@ window.BlockState = (function () {
       matchesSinceAd: 0,
       unlockedAchievements: [],
       unlockedThemes: ["obsidian_neon", "royal_jewel"],
+      playerProfile: {
+        name: defLang === "vi" ? "Bạn" : "Player",
+        country: defLang === "vi" ? "VN" : "US"
+      },
       settings: {
-        lang: detectDefaultLang(),
+        lang: defLang,
         sfx: true,
         music: true,
         weather: true,
@@ -57,7 +116,7 @@ window.BlockState = (function () {
         activeTheme: "obsidian_neon"
       },
       lastWeather: null,
-      savedLocation: null // { lat, lon, name } when user selects a specific area (e.g. Nhơn Trạch, Đồng Nai)
+      savedLocation: null
     };
   }
 
@@ -70,6 +129,7 @@ window.BlockState = (function () {
         const parsed = JSON.parse(raw);
         data = Object.assign(defaultData(), parsed);
         data.settings = Object.assign(defaultData().settings, parsed.settings || {});
+        data.playerProfile = Object.assign(defaultData().playerProfile, parsed.playerProfile || {});
       }
     } catch (e) {
       data = defaultData();
@@ -127,10 +187,56 @@ window.BlockState = (function () {
     return Math.max(data.bestClassic[0] || 0, data.bestClassic[1] || 0, data.bestClassic[2] || 0);
   }
 
+  function getTopGlobalScore(mode) {
+    if (mode === "all") {
+      return GLOBAL_BENCHMARKS.classic[0].score + GLOBAL_BENCHMARKS.normal[0].score + GLOBAL_BENCHMARKS.hard[0].score;
+    }
+    const list = GLOBAL_BENCHMARKS[mode] || GLOBAL_BENCHMARKS.classic;
+    return list[0] ? list[0].score : 20;
+  }
+
+  function getLeaderboard(mode) {
+    const prof = data.playerProfile || { name: "Bạn", country: "VN" };
+    let entries = [];
+    let myScore = 0;
+
+    if (mode === "all") {
+      myScore = getBestClassicOverall() + (data.bestNormal || 0) + (data.bestHard || 0);
+      const count = Math.min(GLOBAL_BENCHMARKS.classic.length, GLOBAL_BENCHMARKS.normal.length, GLOBAL_BENCHMARKS.hard.length);
+      for (let i = 0; i < count; i++) {
+        const ref = GLOBAL_BENCHMARKS.classic[i];
+        entries.push({
+          name: ref.name,
+          country: ref.country,
+          score: GLOBAL_BENCHMARKS.classic[i].score + GLOBAL_BENCHMARKS.normal[i].score + GLOBAL_BENCHMARKS.hard[i].score,
+          isSelf: false
+        });
+      }
+    } else {
+      myScore = mode === "classic" ? getBestClassicOverall() : (mode === "normal" ? (data.bestNormal || 0) : (data.bestHard || 0));
+      entries = (GLOBAL_BENCHMARKS[mode] || []).map(e => ({ name: e.name, country: e.country, score: e.score, isSelf: false }));
+    }
+
+    entries.push({
+      name: (prof.name && prof.name.trim()) ? prof.name.trim() : "Bạn",
+      country: prof.country || "VN",
+      score: myScore,
+      isSelf: true
+    });
+
+    entries.sort((a, b) => (b.score - a.score) || (a.isSelf ? -1 : 1));
+    return entries.map((e, idx) => Object.assign({}, e, { rank: idx + 1 }));
+  }
+
   load();
   return {
     THEMES,
     ACHIEVEMENTS,
+    COUNTRIES,
+    GLOBAL_BENCHMARKS,
+    getCountryMeta,
+    getTopGlobalScore,
+    getLeaderboard,
     get data() { return data; },
     load,
     save,

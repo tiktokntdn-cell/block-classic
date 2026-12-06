@@ -67,6 +67,13 @@ window.BlockI18n = (function () {
       btnClose: "Đóng ✕",
       themeActive: "Đang dùng",
       themeUse: "Chọn",
+      lbHeader: "BẢNG XẾP HẠNG TOÀN CẦU",
+      lbBtnMenu: "🌍 Bảng Xếp Hạng Toàn Cầu",
+      lbTabAll: "Tổng",
+      lbNamePlaceholder: "Tên của bạn...",
+      lbSaveProfile: "Lưu",
+      lbPtsUnit: "điểm",
+      lbNote: "Vượt Top #1 để kích nổ Pháo Bông Vô Địch Toàn Cầu! (Bản v1.1 trên CH Play sẽ tự đồng bộ trực tuyến Google Play Games.)",
       weatherNames: ["Trời Nắng", "Nhiều Mây", "Trời Mưa", "Mưa Lớn", "Giông Bão", "Đêm Sao"],
       weatherMoods: [
         "☀️ Trời nắng đẹp — Xếp gạch lấy năng lượng thôi!",
@@ -143,6 +150,13 @@ window.BlockI18n = (function () {
       btnClose: "Close ✕",
       themeActive: "Active",
       themeUse: "Use",
+      lbHeader: "GLOBAL LEADERBOARD",
+      lbBtnMenu: "🌍 Global Leaderboard",
+      lbTabAll: "Total",
+      lbNamePlaceholder: "Your nickname...",
+      lbSaveProfile: "Save",
+      lbPtsUnit: "pts",
+      lbNote: "Beat Rank #1 to launch Champion Fireworks! (Google Play Games live sync enabled in CH Play v1.1.)",
       weatherNames: ["Sunny", "Cloudy", "Rain", "Heavy Rain", "Storm", "Starry Night"],
       weatherMoods: [
         "☀️ Bright sunny vibes — Stack blocks & shine!",
@@ -224,6 +238,13 @@ window.BlockI18n = (function () {
     setText("#screen-achievements .sub-header h2", t("achHeader"));
     setText("#screen-settings .sub-header h2", t("settingsHeader"));
     setText("#screen-themes .sub-header h2", t("themesHeader"));
+    setText("#screen-leaderboard .sub-header h2", t("lbHeader"));
+    setText("#btnOpenLeaderboard", t("lbBtnMenu"));
+    setText('#lbTabs button[data-lbtab="all"]', t("lbTabAll"));
+    setText("#btnSaveLbProfile", t("lbSaveProfile"));
+    setText("#lbFooterNote", t("lbNote"));
+    const lbNameIn = document.getElementById("lbPlayerName");
+    if (lbNameIn) lbNameIn.placeholder = t("lbNamePlaceholder");
 
     // Settings rows
     setText("#lblOptLangTitle", t("optLangTitle"));

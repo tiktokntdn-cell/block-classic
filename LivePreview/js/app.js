@@ -1,11 +1,14 @@
 // Main UI & Game Loop Orchestrator for BLOCK CLASSIC Live Interactive Preview (10 Screens + Voice Taunts + QA)
 (function () {
-  const SCREENS = ["splash", "menu", "modes", "gameplay", "pause", "gameover", "achievements", "settings", "themes", "premium"];
+  const SCREENS = ["splash", "menu", "modes", "gameplay", "pause", "gameover", "achievements", "settings", "themes", "premium", "leaderboard"];
   let currentScreen = "splash";
   let prevScreenBeforeSettings = "menu";
   let activeModeName = "classic";
   let activeGame = null;
   let paused = false;
+  let lastSessionLevel = 1;
+  let worldRecordCelebrated = false;
+  let activeLbTab = "all";
 
   const gameCanvas = document.getElementById("gameCanvas");
   const gameCtx = gameCanvas.getContext("2d");
@@ -96,9 +99,63 @@
     applyTheme(d.settings.activeTheme);
     renderAchievementsList();
     renderThemesList();
+    renderLeaderboard();
     if (window.BlockI18n) window.BlockI18n.applyDOM();
   }
   window.__refreshBlockUI = refreshAllUI;
+
+  function renderLeaderboard() {
+    const box = document.getElementById("leaderboardList");
+    if (!box) return;
+    const isEn = window.BlockI18n && window.BlockI18n.getLang() === "en";
+    const ptsUnit = window.BlockI18n ? window.BlockI18n.t("lbPtsUnit") : "điểm";
+
+    // Populate country selector once
+    const sel = document.getElementById("lbCountrySelect");
+    const prof = window.BlockState.data.playerProfile || { name: "Bạn", country: "VN" };
+    if (sel) {
+      if (sel.options.length === 0) {
+        window.BlockState.COUNTRIES.forEach(c => {
+          const opt = document.createElement("option");
+          opt.value = c.code;
+          opt.textContent = `${c.flag} ${c.nameVi}`;
+          sel.appendChild(opt);
+        });
+      }
+      for (let i = 0; i < sel.options.length; i++) {
+        const c = window.BlockState.COUNTRIES[i];
+        if (c) sel.options[i].textContent = `${c.flag} ${isEn ? c.nameEn : c.nameVi}`;
+      }
+      sel.value = prof.country || "VN";
+    }
+    const nameInput = document.getElementById("lbPlayerName");
+    if (nameInput && document.activeElement !== nameInput) {
+      nameInput.value = prof.name || (isEn ? "Player" : "Bạn");
+    }
+
+    document.querySelectorAll("#lbTabs .lb-tab").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.lbtab === activeLbTab);
+    });
+
+    const rows = window.BlockState.getLeaderboard(activeLbTab);
+    box.innerHTML = "";
+    rows.forEach(row => {
+      const cm = window.BlockState.getCountryMeta(row.country);
+      const medal = row.rank === 1 ? "👑" : (row.rank === 2 ? "🥈" : (row.rank === 3 ? "🥉" : `#${row.rank}`));
+      const el = document.createElement("div");
+      el.className = "lb-row" + (row.isSelf ? " lb-self" : "") + (row.rank === 1 ? " lb-top1" : "");
+      el.innerHTML = `
+        <div class="lb-rank">${medal}</div>
+        <div class="lb-flag" title="${isEn ? cm.nameEn : cm.nameVi}">${cm.flag}</div>
+        <div class="lb-user">
+          <strong>${row.name}${row.isSelf ? (isEn ? " (You)" : " (Bạn)") : ""}</strong>
+          <small>${isEn ? cm.nameEn : cm.nameVi}</small>
+        </div>
+        <div class="lb-score"><strong>${row.score.toLocaleString()}</strong><span>${ptsUnit}</span></div>
+      `;
+      box.appendChild(el);
+    });
+  }
 
   function renderAchievementsList() {
     const box = document.getElementById("achievementsList");
@@ -174,7 +231,7 @@
     });
     document.getElementById("devScreen").textContent = screen;
     if (screen === "gameplay") resizeGameCanvas();
-    if (screen === "menu" || screen === "modes" || screen === "achievements" || screen === "themes") refreshAllUI();
+    if (screen === "menu" || screen === "modes" || screen === "achievements" || screen === "themes" || screen === "leaderboard") refreshAllUI();
   }
 
   let gameCssW = 350, gameCssH = 540;
@@ -211,10 +268,22 @@
     document.getElementById("hudUnits").textContent = units;
     document.getElementById("hudLevel").textContent = level;
 
-    // Trigger Vietnamese sassy voice + speech bubble whenever rows/rings are cleared!
-    if (clearedNow > 0 && window.BlockVoice) {
+    // 1. Check #1 World Leaderboard overtake -> GRAND CHAMPION FIREWORKS!
+    const top1Score = window.BlockState.getTopGlobalScore(mode);
+    if (!worldRecordCelebrated && score > top1Score) {
+      worldRecordCelebrated = true;
+      if (window.BlockFireworks) window.BlockFireworks.launchChampionRecord(true);
+      if (window.BlockVoice) window.BlockVoice.speak("record", true);
+    } else if (level > lastSessionLevel) {
+      // 2. LEVEL UP across Classic / Normal / Hard 3D -> Booming Fireworks + Hype Fanfare!
+      lastSessionLevel = level;
+      if (window.BlockFireworks) window.BlockFireworks.launchLevelUp(level);
+      if (clearedNow > 0 && window.BlockVoice) window.BlockVoice.announceClear(clearedNow, combo);
+    } else if (clearedNow > 0 && window.BlockVoice) {
+      // 3. Speak fun female/kid voice on EVERY single cleared row/ring!
       window.BlockVoice.announceClear(clearedNow, combo);
     }
+    if (level > lastSessionLevel) lastSessionLevel = level;
 
     const unlockCb = (def) => showToast(`🏆 Thành tích: ${def.title} (+${def.reward} 🪙)`);
     if (clearedNow > 0) window.BlockState.unlockAchievement("first_clear", unlockCb);
@@ -240,6 +309,8 @@
     window.BlockAudio.setMode(mode);
     activeModeName = mode;
     paused = false;
+    lastSessionLevel = 1;
+    worldRecordCelebrated = false;
 
     const callbacks = {
       onCombo: showCombo,
@@ -289,9 +360,15 @@
     const isRecord = window.BlockState.recordScore(mode, finalScore, diff);
     if (window.BlockState.data.totalGames >= 10) window.BlockState.unlockAchievement("veteran_10");
 
-    window.BlockAudio.playGameOver(isRecord);
+    const top1 = window.BlockState.getTopGlobalScore(mode);
+    const beatAllRanking = finalScore > top1;
+    if (beatAllRanking || (isRecord && finalScore > 0)) {
+      if (window.BlockFireworks) window.BlockFireworks.launchChampionRecord(beatAllRanking);
+    } else {
+      window.BlockAudio.playGameOver(false);
+    }
     if (window.BlockVoice) {
-      window.BlockVoice.speak(isRecord ? "record" : "gameover", true);
+      window.BlockVoice.speak(isRecord || beatAllRanking ? "record" : "gameover", true);
     }
 
     document.getElementById("goFinalScore").textContent = finalScore.toLocaleString();
@@ -406,12 +483,51 @@
     });
   }
 
-  // Dev & Settings voice test buttons
+  // Dev & Settings voice + fireworks test buttons
   document.getElementById("btnTestVoiceLine").addEventListener("click", () => window.BlockVoice.speak("combo", true));
   document.getElementById("devVoiceSingle").addEventListener("click", () => window.BlockVoice.speak("single", true));
   document.getElementById("devVoiceCombo").addEventListener("click", () => window.BlockVoice.speak("combo", true));
   document.getElementById("devVoiceMega").addEventListener("click", () => window.BlockVoice.speak("mega", true));
   document.getElementById("devVoiceOver").addEventListener("click", () => window.BlockVoice.speak("gameover", true));
+
+  const devTestLv = document.getElementById("devTestLevelUp");
+  if (devTestLv) {
+    devTestLv.addEventListener("click", () => {
+      window.BlockAudio.ensureCtx();
+      if (window.BlockFireworks) window.BlockFireworks.launchLevelUp(Math.max(2, lastSessionLevel + 1));
+    });
+  }
+  const devTestWr = document.getElementById("devTestWorldRecord");
+  if (devTestWr) {
+    devTestWr.addEventListener("click", () => {
+      window.BlockAudio.ensureCtx();
+      if (window.BlockFireworks) window.BlockFireworks.launchChampionRecord(true);
+      if (window.BlockVoice) window.BlockVoice.speak("record", true);
+    });
+  }
+
+  // Leaderboard tabs & Player Profile (Nickname + Country Flag)
+  document.querySelectorAll("#lbTabs .lb-tab").forEach(btn => {
+    btn.addEventListener("click", () => {
+      activeLbTab = btn.dataset.lbtab;
+      renderLeaderboard();
+    });
+  });
+  const btnSaveLb = document.getElementById("btnSaveLbProfile");
+  if (btnSaveLb) {
+    btnSaveLb.addEventListener("click", () => {
+      const nEl = document.getElementById("lbPlayerName");
+      const cEl = document.getElementById("lbCountrySelect");
+      window.BlockState.data.playerProfile = {
+        name: (nEl && nEl.value.trim()) ? nEl.value.trim().slice(0, 18) : "Bạn",
+        country: cEl ? cEl.value : "VN"
+      };
+      window.BlockState.save();
+      renderLeaderboard();
+      const cm = window.BlockState.getCountryMeta(window.BlockState.data.playerProfile.country);
+      showToast(`${cm.flag} ${window.BlockState.data.playerProfile.name} — Đã lưu hồ sơ!`);
+    });
+  }
 
   // Touch Controls
   document.getElementById("ctrlLeft").addEventListener("click", () => { if (activeGame && !paused) activeGame.move(-1, 0); });
@@ -679,6 +795,7 @@
     }
 
     window.BlockWeather.render(dt);
+    if (window.BlockFireworks) window.BlockFireworks.render(dt);
 
     if (currentScreen === "gameplay" && activeGame) {
       if (!paused) activeGame.update(dt);
@@ -707,9 +824,14 @@
   }
 
   window.BlockWeather.init(document.getElementById("weatherCanvas"));
+  if (window.BlockFireworks) window.BlockFireworks.init(document.getElementById("fireworksCanvas"));
   refreshAllUI();
   window.BlockAudio.toggleMusic(window.BlockState.data.settings.music);
-  window.addEventListener("resize", () => { window.BlockWeather.resize(); resizeGameCanvas(); });
+  window.addEventListener("resize", () => {
+    window.BlockWeather.resize();
+    if (window.BlockFireworks) window.BlockFireworks.resize();
+    resizeGameCanvas();
+  });
 
   let prog = 0;
   const splashTimer = setInterval(() => {

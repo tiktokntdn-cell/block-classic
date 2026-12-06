@@ -1,4 +1,4 @@
-const CACHE_NAME = "block-classic-pwa-v13";
+const CACHE_NAME = "block-classic-pwa-v14";
 const ASSETS = [
   "./",
   "./index.html",
@@ -11,6 +11,7 @@ const ASSETS = [
   "./js/audio.js",
   "./js/voice.js",
   "./js/weather.js",
+  "./js/fireworks.js",
   "./js/modeClassic.js",
   "./js/modeNormal.js",
   "./js/modeHard3D.js",

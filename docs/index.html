@@ -43,6 +43,12 @@
           <!-- Real-Time Weather Animated Backdrop Canvas -->
           <canvas id="weatherCanvas" class="weather-canvas"></canvas>
 
+          <!-- Full-Screen Celebratory Fireworks Overlay Canvas -->
+          <canvas id="fireworksCanvas" class="fireworks-canvas"></canvas>
+
+          <!-- Celebratory Level-Up / #1 World Record Banner -->
+          <div id="celebrationBanner" class="celebration-banner"></div>
+
           <!-- Global Toast Notification -->
           <div id="toastBanner" class="toast-banner hidden"></div>
 
@@ -102,6 +108,8 @@
               <button class="btn-primary-glow btn-3d-juicy" id="btnPlayMain" data-nav="modes">
                 <span>▶ CHƠI NGAY</span>
               </button>
+
+              <button class="btn-lb-menu" id="btnOpenLeaderboard" data-nav="leaderboard">🌍 Bảng Xếp Hạng Toàn Cầu</button>
 
               <button class="btn-install-app" id="btnInstallApp">📲 Cài App Vào Điện Thoại (Toàn Màn Hình)</button>
 
@@ -434,6 +442,31 @@
             </div>
           </section>
 
+          <!-- 11. GLOBAL LEADERBOARD SCREEN (With Country Flags!) -->
+          <section id="screen-leaderboard" class="screen">
+            <header class="sub-header">
+              <button class="icon-btn" data-nav="menu">←</button>
+              <h2>BẢNG XẾP HẠNG TOÀN CẦU</h2>
+              <span class="spacer"></span>
+            </header>
+
+            <div class="lb-profile-bar">
+              <input type="text" id="lbPlayerName" class="loc-input lb-name-in" maxlength="18" placeholder="Tên của bạn..." />
+              <select id="lbCountrySelect" class="lb-country-sel"></select>
+              <button class="loc-search-btn lb-save-btn" id="btnSaveLbProfile">Lưu</button>
+            </div>
+
+            <div class="lb-tabs" id="lbTabs">
+              <button class="lb-tab active" data-lbtab="all">Tổng</button>
+              <button class="lb-tab" data-lbtab="classic">Classic</button>
+              <button class="lb-tab" data-lbtab="normal">Normal</button>
+              <button class="lb-tab" data-lbtab="hard">Hard 3D</button>
+            </div>
+
+            <div class="scroll-list" id="leaderboardList"></div>
+            <p class="lb-footer-note" id="lbFooterNote">Vượt Top #1 để kích nổ Pháo Bông Vô Địch Toàn Cầu! (Bản v1.1 trên CH Play sẽ tự đồng bộ trực tuyến Google Play Games.)</p>
+          </section>
+
           <!-- Bottom iOS Home Indicator Bar -->
           <div class="home-indicator-wrap"><div class="home-indicator"></div></div>
         </div>
@@ -505,15 +538,16 @@
     </aside>
   </div>
 
-  <script src="js/state.js?v=13"></script>
-  <script src="js/i18n.js?v=13"></script>
-  <script src="js/audio.js?v=4"></script>
+  <script src="js/state.js?v=14"></script>
+  <script src="js/i18n.js?v=14"></script>
+  <script src="js/audio.js?v=14"></script>
   <script src="js/voice.js?v=13"></script>
   <script src="js/weather.js?v=13"></script>
+  <script src="js/fireworks.js?v=14"></script>
   <script src="js/modeClassic.js?v=10"></script>
   <script src="js/modeNormal.js"></script>
   <script src="js/modeHard3D.js"></script>
-  <script src="js/app.js?v=13"></script>
+  <script src="js/app.js?v=14"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {

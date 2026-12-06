@@ -282,6 +282,75 @@ window.BlockAudio = (function () {
     notes.forEach((n, i) => playTone(n, n, 0.24, "triangle", 0.11, i * 0.11));
   }
 
+  // Deep punchy firework boom ("ĐÙNG!") + sparkling high-frequency crackles
+  function playFireworkBoom(intensity) {
+    if (!sfxAllowed()) return;
+    const c = ensureCtx();
+    if (!c) return;
+    const scale = Math.min(1.4, intensity || 1.0);
+    const t0 = c.currentTime;
+
+    // 1. Sub-bass thump ("ĐÙNG!")
+    playTone(135, 34, 0.34, "sine", 0.36 * scale, 0);
+    playTone(92, 28, 0.42, "triangle", 0.22 * scale, 0.02);
+
+    // 2. Band-passed firework explosion pop
+    const len = Math.floor(c.sampleRate * 0.36);
+    const buf = c.createBuffer(1, len, c.sampleRate);
+    const ch = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      const env = Math.pow(1 - i / len, 2.2);
+      ch[i] = (Math.random() * 2 - 1) * env;
+    }
+    const src = c.createBufferSource();
+    src.buffer = buf;
+    const filter = c.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(1600, t0);
+    filter.frequency.exponentialRampToValueAtTime(180, t0 + 0.34);
+    const gain = c.createGain();
+    gain.gain.setValueAtTime(0.32 * scale, t0);
+    gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.35);
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(c.destination);
+    src.start(t0);
+
+    // 3. Glittering firework crackle sparks
+    for (let k = 0; k < 6; k++) {
+      const d = 0.06 + Math.random() * 0.24;
+      playTone(1400 + Math.random() * 1800, 900, 0.035, "sine", 0.05 * scale, d);
+    }
+  }
+
+  // Ultra-hype upbeat celebratory fanfare for Level-Up & #1 World Record!
+  function playLevelUpFanfare(isGrand) {
+    if (!sfxAllowed()) return;
+    const c = ensureCtx();
+    if (!c) return;
+    // Energetic major arcade victory fanfare (C5-E5-G5-C6 + driving bass pulse!)
+    const melody = isGrand
+      ? [
+          [523.25, 0.00, 0.11], [659.25, 0.10, 0.11], [783.99, 0.20, 0.11], [1046.50, 0.30, 0.24],
+          [880.00, 0.52, 0.10], [987.77, 0.62, 0.10], [1046.50, 0.72, 0.14], [1318.51, 0.86, 0.38],
+          [1567.98, 1.08, 0.42]
+        ]
+      : [
+          [523.25, 0.00, 0.10], [659.25, 0.09, 0.10], [783.99, 0.18, 0.10],
+          [1046.50, 0.27, 0.22], [1318.51, 0.46, 0.34]
+        ];
+
+    melody.forEach(([freq, delay, dur]) => {
+      playTone(freq, freq * 1.006, dur, "sawtooth", 0.095, delay);
+      playTone(freq * 0.5, freq * 0.5, dur, "triangle", 0.13, delay);
+      playTone(freq * 2, freq * 2, dur * 0.6, "sine", 0.04, delay + 0.02);
+    });
+
+    // Punchy celebratory kick drum pulse!
+    const beats = isGrand ? [0, 0.20, 0.40, 0.60, 0.80, 1.05] : [0, 0.18, 0.36, 0.52];
+    beats.forEach(d => playTone(120, 40, 0.14, "sine", 0.24, d));
+  }
+
   function updateWeatherAmbience(conditionIndex) {
     const enabled = window.BlockState.data.settings.sfx && window.BlockState.data.settings.weather;
     const rainy = conditionIndex === 2 || conditionIndex === 3 || conditionIndex === 4;
@@ -321,6 +390,8 @@ window.BlockAudio = (function () {
     playRiseRumble,
     playThunder,
     playGameOver,
+    playFireworkBoom,
+    playLevelUpFanfare,
     updateWeatherAmbience,
     toggleMusic
   };
