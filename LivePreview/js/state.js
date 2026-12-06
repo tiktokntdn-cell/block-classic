@@ -1,6 +1,6 @@
 // Offline persistence, Achievements, Themes, AdMob Test State & Premium IAP mirror of Unity C# SaveSystem
 window.BlockState = (function () {
-  const STORAGE_KEY = "block_classic_save_v1";
+  const STORAGE_KEY = "block_classic_save_v2_1pt";
 
   const THEMES = [
     { id: "obsidian_neon", name: "Obsidian Neon", desc: "Sleek glassmorphism with cyan & electric violet accents.", cost: 0, grad: "linear-gradient(135deg,#38bdf8,#a855f7)" },
