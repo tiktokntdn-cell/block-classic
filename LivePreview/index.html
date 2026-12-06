@@ -265,6 +265,31 @@
             </div>
           </section>
 
+          <!-- Weather Location Picker Modal -->
+          <div id="locationModal" class="interstitial-overlay hidden">
+            <div class="interstitial-card loc-modal-card">
+              <h3>📍 Chọn Khu Vực Thời Tiết</h3>
+              <p class="small-note">Nhập tên huyện, xã, tỉnh/thành phố hoặc chọn nhanh bên dưới để đồng bộ thời tiết thực chính xác nhất:</p>
+              <div class="loc-search-row">
+                <input type="text" id="locSearchInput" class="loc-input" placeholder="Ví dụ: Nhơn Trạch, Biên Hòa, Đà Lạt..." />
+                <button class="loc-search-btn" id="btnLocSearch">🔍</button>
+              </div>
+              <div id="locSearchResults" class="loc-results hidden"></div>
+              <div class="loc-presets">
+                <button class="loc-chip" data-lat="10.7229" data-lon="106.8834" data-name="Nhơn Trạch, Đồng Nai">📍 Nhơn Trạch</button>
+                <button class="loc-chip" data-lat="10.9465" data-lon="106.8427" data-name="Biên Hòa, Đồng Nai">📍 Biên Hòa</button>
+                <button class="loc-chip" data-lat="10.7769" data-lon="106.7009" data-name="TP. Hồ Chí Minh">📍 TP. HCM</button>
+                <button class="loc-chip" data-lat="10.3460" data-lon="107.0843" data-name="Vũng Tàu">📍 Vũng Tàu</button>
+                <button class="loc-chip" data-lat="11.9404" data-lon="108.4583" data-name="Đà Lạt, Lâm Đồng">📍 Đà Lạt</button>
+                <button class="loc-chip" data-lat="21.0285" data-lon="105.8542" data-name="Hà Nội">📍 Hà Nội</button>
+                <button class="loc-chip" data-lat="16.0544" data-lon="108.2022" data-name="Đà Nẵng">📍 Đà Nẵng</button>
+                <button class="loc-chip" data-lat="10.0452" data-lon="105.7469" data-name="Cần Thơ">📍 Cần Thơ</button>
+              </div>
+              <button class="btn-secondary" id="btnLocUseGps" style="margin-bottom:8px;">📡 Tự động định vị GPS</button>
+              <button class="btn-danger-ghost" id="btnCloseLocModal">Đóng ✕</button>
+            </div>
+          </div>
+
           <!-- Test Interstitial Overlay -->
           <div id="interstitialOverlay" class="interstitial-overlay hidden">
             <div class="interstitial-card">
@@ -321,7 +346,7 @@
                   <span class="source-chip" id="settingsWeatherSource">Offline Default</span>
                 </div>
                 <p id="settingsWeatherDesc">Bấm đồng bộ để lấy thời tiết theo vị trí hiện tại.</p>
-                <button class="btn-secondary" id="btnSyncWeatherNow">🌍 Đồng bộ thời tiết thực ngay</button>
+                <button class="btn-secondary" id="btnSyncWeatherNow">📍 Chọn khu vực / Đồng bộ thời tiết thực</button>
               </div>
 
               <div class="weather-panel-card">

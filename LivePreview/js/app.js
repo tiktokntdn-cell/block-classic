@@ -484,12 +484,77 @@
     window.BlockState.save();
     window.BlockWeather.notifyUI();
   });
+  // Location Picker Modal (tap Weather Pill or Settings button to choose exact area like Nhơn Trạch, Đồng Nai!)
+  const locModal = document.getElementById("locationModal");
+  const locInput = document.getElementById("locSearchInput");
+  const locResults = document.getElementById("locSearchResults");
+
+  function openLocationPicker() {
+    if (!locModal) return;
+    locModal.classList.remove("hidden");
+    if (locResults) { locResults.innerHTML = ""; locResults.classList.add("hidden"); }
+    if (locInput) locInput.value = "";
+  }
+  function closeLocationPicker() {
+    if (locModal) locModal.classList.add("hidden");
+  }
+
   document.getElementById("menuWeatherPill").style.cursor = "pointer";
-  document.getElementById("menuWeatherPill").addEventListener("click", async () => {
-    showToast("🌍 Đang đồng bộ thời tiết thực Open-Meteo...");
-    const res = await window.BlockWeather.syncWithGeolocation();
-    showToast(`Thời tiết: ${res.source}`);
+  document.getElementById("menuWeatherPill").addEventListener("click", openLocationPicker);
+
+  const btnCloseLoc = document.getElementById("btnCloseLocModal");
+  if (btnCloseLoc) btnCloseLoc.addEventListener("click", closeLocationPicker);
+
+  document.querySelectorAll(".loc-chip").forEach(chip => {
+    chip.addEventListener("click", async () => {
+      const lat = Number(chip.dataset.lat), lon = Number(chip.dataset.lon), name = chip.dataset.name;
+      closeLocationPicker();
+      showToast(`📍 Đang lấy thời tiết thực tại ${name}...`);
+      const res = await window.BlockWeather.selectManualLocation(lat, lon, name);
+      showToast(`📍 ${res.cityName}: ${res.tempC !== null ? Math.round(res.tempC) + "°C" : res.source}`);
+    });
   });
+
+  async function runLocationSearch() {
+    if (!locInput || !locResults) return;
+    const q = locInput.value.trim();
+    if (q.length < 2) { showToast("Nhập ít nhất 2 ký tự (vd: Nhơn Trạch)"); return; }
+    locResults.classList.remove("hidden");
+    locResults.innerHTML = '<div class="small-note" style="margin:4px 0;">Đang tìm khu vực...</div>';
+    const items = await window.BlockWeather.searchLocations(q);
+    if (!items.length) {
+      locResults.innerHTML = '<div class="small-note" style="margin:4px 0;">Không tìm thấy, thử gõ không dấu (vd: Nhon Trach).</div>';
+      return;
+    }
+    locResults.innerHTML = "";
+    items.forEach(item => {
+      const b = document.createElement("button");
+      b.className = "loc-res-item";
+      b.textContent = `📍 ${item.name}${item.country ? " (" + item.country + ")" : ""}`;
+      b.addEventListener("click", async () => {
+        closeLocationPicker();
+        showToast(`📍 Đang lấy thời tiết thực tại ${item.name}...`);
+        const res = await window.BlockWeather.selectManualLocation(item.lat, item.lon, item.name);
+        showToast(`📍 ${res.cityName}: ${res.tempC !== null ? Math.round(res.tempC) + "°C" : res.source}`);
+      });
+      locResults.appendChild(b);
+    });
+  }
+
+  const btnLocSearch = document.getElementById("btnLocSearch");
+  if (btnLocSearch) btnLocSearch.addEventListener("click", runLocationSearch);
+  if (locInput) locInput.addEventListener("keydown", (e) => { if (e.key === "Enter") runLocationSearch(); });
+
+  const btnLocGps = document.getElementById("btnLocUseGps");
+  if (btnLocGps) {
+    btnLocGps.addEventListener("click", async () => {
+      closeLocationPicker();
+      showToast("📡 Đang định vị GPS thời tiết thực...");
+      const res = await window.BlockWeather.syncAutoRealTime(true);
+      showToast(`📍 ${res.cityName}: ${res.tempC !== null ? Math.round(res.tempC) + "°C" : res.source}`);
+    });
+  }
+
   document.getElementById("optVibration").addEventListener("change", (e) => {
     window.BlockState.data.settings.vibration = e.target.checked;
     window.BlockState.save();
@@ -497,16 +562,12 @@
   const btnBackLiveWeather = document.getElementById("btnBackLiveWeather");
   if (btnBackLiveWeather) {
     btnBackLiveWeather.addEventListener("click", async () => {
-      showToast("🌍 Đang cập nhật thời tiết thực tại khu vực của bạn...");
-      const res = await window.BlockWeather.syncAutoRealTime(true);
+      showToast("🌍 Đang cập nhật thời tiết thực tại khu vực đã chọn...");
+      const res = await window.BlockWeather.syncAutoRealTime(false);
       showToast(`📍 ${res.cityName}: ${res.tempC !== null ? Math.round(res.tempC) + "°C" : res.source}`);
     });
   }
-  document.getElementById("btnSyncWeatherNow").addEventListener("click", async () => {
-    showToast("Đang lấy thời tiết thực Open-Meteo...");
-    const res = await window.BlockWeather.syncWithGeolocation();
-    showToast(`Thời tiết: ${res.source}`);
-  });
+  document.getElementById("btnSyncWeatherNow").addEventListener("click", openLocationPicker);
   document.querySelectorAll("[data-wpreview]").forEach(btn => {
     btn.addEventListener("click", () => {
       window.BlockWeather.setVisualPreview(Number(btn.dataset.wpreview));

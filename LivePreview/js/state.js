@@ -46,7 +46,8 @@ window.BlockState = (function () {
         classicDifficulty: 1,
         activeTheme: "obsidian_neon"
       },
-      lastWeather: null
+      lastWeather: null,
+      savedLocation: null // { lat, lon, name } when user selects a specific area (e.g. Nhơn Trạch, Đồng Nai)
     };
   }
 

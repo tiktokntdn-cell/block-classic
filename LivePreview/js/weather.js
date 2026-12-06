@@ -219,8 +219,9 @@ window.BlockWeather = (function () {
   }
 
   // Smart real-time sync:
-  // - If requestExactGps === true (user tapped Weather Pill / Sync button): prompts for exact GPS first, falls back to IP region if denied.
-  // - If requestExactGps === false (automatic startup): uses GPS silently if already granted, otherwise immediately uses real IP region!
+  // 1. If user chose a manual area (e.g. "Nhơn Trạch, Đồng Nai") and didn't explicitly ask for GPS -> ALWAYS fetch real Open-Meteo for their chosen area!
+  // 2. If requestExactGps === true -> clear manual pin & ask browser GPS (fallback to IP region).
+  // 3. Otherwise -> GPS if already granted, else IP region.
   async function syncAutoRealTime(requestExactGps) {
     if (!navigator.onLine) {
       notifyUI();
@@ -228,6 +229,18 @@ window.BlockWeather = (function () {
     }
 
     current.isPreviewOverride = false;
+
+    const savedLoc = window.BlockState.data.savedLocation;
+    if (!requestExactGps && savedLoc && typeof savedLoc.lat === "number" && typeof savedLoc.lon === "number") {
+      try {
+        return await fetchRealOpenMeteo(savedLoc.lat, savedLoc.lon, savedLoc.name, "Thời tiết thực");
+      } catch (e) {}
+    }
+
+    if (requestExactGps) {
+      window.BlockState.data.savedLocation = null;
+      window.BlockState.save();
+    }
 
     const tryGps = () => new Promise((resolve) => {
       if (!navigator.geolocation) { resolve(null); return; }
@@ -270,6 +283,61 @@ window.BlockWeather = (function () {
 
     notifyUI();
     return current;
+  }
+
+  async function selectManualLocation(lat, lon, displayName) {
+    window.BlockState.data.savedLocation = { lat: Number(lat), lon: Number(lon), name: displayName };
+    window.BlockState.save();
+    current.isPreviewOverride = false;
+    try {
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${Number(lat).toFixed(4)}&longitude=${Number(lon).toFixed(4)}&current=temperature_2m,weather_code,is_day,precipitation,cloud_cover&timezone=auto`;
+      const wResp = await fetch(url);
+      if (!wResp.ok) throw new Error("Open-Meteo HTTP " + wResp.status);
+      const json = await wResp.json();
+      const cur = json.current;
+      const cond = mapRealWeather(cur.weather_code, cur.is_day === 1, cur.precipitation, cur.cloud_cover);
+      const timeStr = formatHHMM();
+      current = {
+        condition: cond,
+        source: "Thời tiết thực",
+        tempC: cur.temperature_2m,
+        precipMm: cur.precipitation || 0,
+        cloudPct: cur.cloud_cover || 0,
+        cityName: displayName,
+        updatedTimeStr: timeStr,
+        isPreviewOverride: false
+      };
+      window.BlockState.data.lastWeather = {
+        condition: cond,
+        tempC: current.tempC,
+        precipMm: current.precipMm,
+        cloudPct: current.cloudPct,
+        cityName: displayName,
+        updatedTimeStr: timeStr,
+        updatedAt: Date.now()
+      };
+      window.BlockState.save();
+      window.BlockState.unlockAchievement("weather_sync");
+      notifyUI();
+      return current;
+    } catch (e) {
+      notifyUI();
+      return current;
+    }
+  }
+
+  async function searchLocations(query) {
+    if (!query || query.trim().length < 2) return [];
+    const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query.trim())}&count=6&language=vi&format=json`;
+    const r = await fetch(url);
+    if (!r.ok) return [];
+    const j = await r.json();
+    return (j.results || []).map(item => ({
+      name: item.admin1 && item.admin1 !== item.name ? `${item.name}, ${item.admin1}` : item.name,
+      country: item.country || "",
+      lat: item.latitude,
+      lon: item.longitude
+    }));
   }
 
   function syncWithGeolocation() {
@@ -570,5 +638,5 @@ window.BlockWeather = (function () {
     }
   }
 
-  return { init, resize, syncAutoRealTime, syncWithGeolocation, fetchRealOpenMeteo, setVisualPreview, notifyUI, render, get current() { return current; } };
+  return { init, resize, syncAutoRealTime, syncWithGeolocation, selectManualLocation, searchLocations, fetchRealOpenMeteo, setVisualPreview, notifyUI, render, get current() { return current; } };
 })();
