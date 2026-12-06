@@ -67,12 +67,15 @@ namespace BlockClassic.Tests
             AssertTrue(easy.TryHold(), "Classic hold slot swaps active piece");
             AssertTrue(!easy.TryHold(), "Classic prevents double-hold in same turn");
 
-            // Fill bottom row completely and verify 1 row = 1 point!
+            // Fill bottom row completely and verify 1 row = 1 point + holes under upper blocks stay intact (pure Classic)!
             ClassicBoardLogic board = new ClassicBoardLogic(10, 20, 7);
             board.StartNewGame(ClassicDifficulty.Normal);
             for (int x = 0; x < 10; x++) board.Grid[x, 0] = 1;
+            board.Grid[0, 1] = 0; // Empty hole at (0, 1)
+            board.Grid[0, 2] = 3; // Upper block sitting above hole at (0, 2)
             ClassicLockResult res = board.HardDrop();
             AssertTrue(res != null && board.Score == 1, "Classic awards exact 1 point per 1 cleared row");
+            AssertTrue(board.Grid[0, 0] == 0 && board.Grid[0, 1] == 3, "Classic shifts rows down intact without collapsing blocks into lower holes");
         }
 
         private static void TestMode2NormalJewelCascade()

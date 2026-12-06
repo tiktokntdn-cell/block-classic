@@ -76,36 +76,6 @@ namespace BlockClassic.Modes.Classic
             return Math.Max(0.08f, scaled);
         }
 
-        public float GetRiseIntervalSeconds()
-        {
-            float baseSec = Difficulty == ClassicDifficulty.Easy ? 16.0f : (Difficulty == ClassicDifficulty.Hard ? 8.5f : 12.0f);
-            float step = Difficulty == ClassicDifficulty.Easy ? 1.1f : (Difficulty == ClassicDifficulty.Hard ? 0.8f : 1.0f);
-            float minSec = Difficulty == ClassicDifficulty.Easy ? 4.5f : (Difficulty == ClassicDifficulty.Hard ? 2.5f : 3.5f);
-            return Math.Max(minSec, baseSec - (Level - 1) * step);
-        }
-
-        public bool PushRisingRow()
-        {
-            if (IsGameOver) return false;
-            for (int x = 0; x < Width; x++)
-            {
-                if (Grid[x, Height - 1] != 0)
-                {
-                    IsGameOver = true;
-                    return false;
-                }
-            }
-            for (int y = Height - 1; y >= 1; y--)
-            {
-                for (int x = 0; x < Width; x++) Grid[x, y] = Grid[x, y - 1];
-            }
-            int hole1 = _rng.Next(0, Width);
-            int hole2 = (hole1 + 1 + _rng.Next(0, Width - 2)) % Width;
-            int color = _rng.Next(1, 8);
-            for (int x = 0; x < Width; x++) Grid[x, 0] = (x == hole1 || x == hole2) ? 0 : color;
-            return true;
-        }
-
         public bool TryMove(int dx, int dy)
         {
             if (IsGameOver) return false;
@@ -212,14 +182,7 @@ namespace BlockClassic.Modes.Classic
                 }
             }
 
-            List<int> fullRows = new List<int>();
-            while (true)
-            {
-                List<int> batch = FindAndClearFullRows();
-                if (batch.Count == 0) break;
-                fullRows.AddRange(batch);
-                DropLeftoverBlocksIntoEmptySpaces();
-            }
+            List<int> fullRows = FindAndClearFullRows();
             result.LinesCleared = fullRows.Count;
             result.ClearedRowIndices = fullRows;
 
@@ -228,7 +191,7 @@ namespace BlockClassic.Modes.Classic
             {
                 Combo++;
                 TotalLines += fullRows.Count;
-                Level = 1 + (TotalLines / 5);
+                Level = 1 + (TotalLines / 10);
             }
             else
             {
@@ -289,26 +252,6 @@ namespace BlockClassic.Modes.Classic
             }
 
             return cleared;
-        }
-
-        private void DropLeftoverBlocksIntoEmptySpaces()
-        {
-            for (int x = 0; x < Width; x++)
-            {
-                int writeY = 0;
-                for (int readY = 0; readY < Height; readY++)
-                {
-                    if (Grid[x, readY] != 0)
-                    {
-                        if (writeY != readY)
-                        {
-                            Grid[x, writeY] = Grid[x, readY];
-                            Grid[x, readY] = 0;
-                        }
-                        writeY++;
-                    }
-                }
-            }
         }
 
         private bool SpawnNextPiece()

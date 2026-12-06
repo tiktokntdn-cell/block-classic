@@ -1,7 +1,7 @@
-// Mode 1: CLASSIC — Modern 3D-Block Engine with REAL Sequential Step-by-Step Cascade State Machine:
-// 1. CLEARING (0.30s): Full row(s) flash bright laser beam & shatter into shards (+1 pt/row)
-// 2. FALLING (~0.35s): Leftover upper blocks visibly accelerate downward with gravity into empty gaps below
-// 3. RE-CHECK: If dropped blocks complete another row -> repeat CLEARING -> FALLING step-by-step!
+// Mode 1: CLASSIC — Pure Classic Tetris Rules (10x20 Grid, 7-Bag, Wall Kicks, Ghost, Hold)
+// - No rising bottom floor
+// - No floating block collapse into empty holes below (rows shift straight down intact when cleared)
+// - Exact 1 cleared row = 1 point
 window.ModeClassic = (function () {
   const W = 10, H = 20;
   const SHAPES = {
@@ -41,8 +41,6 @@ window.ModeClassic = (function () {
       this.difficulty = difficulty || 1;
       this.cb = callbacks || {};
       this.grid = Array.from({ length: H }, () => Array(W).fill(0));
-      this.fallOffsets = Array.from({ length: H }, () => Array(W).fill(0));
-      this.fallVels = Array.from({ length: H }, () => Array(W).fill(0));
       this.score = 0;
       this.lines = 0;
       this.level = 1;
@@ -55,61 +53,15 @@ window.ModeClassic = (function () {
       this.flashRows = [];
       this.popups = [];
       this.fallTimer = 0;
-      this.riseTimer = 0;
       this.dangerWarned = false;
 
-      // Sequential Cascade State Machine: "PLAYING" | "CLEARING" | "FALLING"
+      // Simple Classic states: "PLAYING" | "CLEARING"
       this.phase = "PLAYING";
       this.phaseTimer = 0;
       this.pendingClearRows = [];
-      this.chainStep = 0;
 
       this.nextKind = this.popBag();
       this.spawnNext();
-    }
-
-    getRiseInterval() {
-      const base = this.difficulty === 0 ? 16.0 : (this.difficulty === 2 ? 8.5 : 12.0);
-      const step = this.difficulty === 0 ? 1.1 : (this.difficulty === 2 ? 0.8 : 1.0);
-      const minSec = this.difficulty === 0 ? 4.5 : (this.difficulty === 2 ? 2.5 : 3.5);
-      return Math.max(minSec, base - (this.level - 1) * step);
-    }
-
-    getRiseProgress() {
-      const iv = this.getRiseInterval();
-      return { remaining: Math.max(0, iv - this.riseTimer), ratio: Math.min(1, this.riseTimer / iv) };
-    }
-
-    pushRisingRow() {
-      if (this.gameOver || this.phase !== "PLAYING") return;
-      if (this.grid[H - 1].some(v => v !== 0)) {
-        this.gameOver = true;
-        if (this.cb.onGameOver) this.cb.onGameOver(this.score);
-        return;
-      }
-      this.grid.pop();
-      this.fallOffsets.pop();
-      this.fallVels.pop();
-      const hole1 = Math.floor(Math.random() * W);
-      const hole2 = (hole1 + 1 + Math.floor(Math.random() * (W - 2))) % W;
-      const colorId = 1 + Math.floor(Math.random() * 7);
-      const newRow = Array.from({ length: W }, (_, x) => (x === hole1 || x === hole2) ? 0 : colorId);
-      this.grid.unshift(newRow);
-      this.fallOffsets.unshift(Array(W).fill(0));
-      this.fallVels.unshift(Array(W).fill(0));
-
-      if (!this.canPlace(this.kind, this.px, this.py, this.rot)) {
-        if (this.canPlace(this.kind, this.px, this.py + 1, this.rot)) this.py++;
-      }
-      if (window.BlockAudio) window.BlockAudio.playRiseRumble();
-
-      const high = this.grid[H - 4].some(v => v !== 0);
-      if (high && !this.dangerWarned && window.BlockVoice) {
-        this.dangerWarned = true;
-        window.BlockVoice.speak("danger", false);
-      } else if (!high) {
-        this.dangerWarned = false;
-      }
     }
 
     popBag() {
@@ -217,87 +169,59 @@ window.ModeClassic = (function () {
       return full;
     }
 
-    // STEP 1 of Sequential Cascade: Highlight & shatter completed rows first (pause 0.30s before upper blocks fall!)
-    beginClearStep(fullRows) {
+    // Pure Classic line clear: flash all completed rows, then shift upper rows straight down intact!
+    beginClearRows(fullRows) {
       this.phase = "CLEARING";
-      this.phaseTimer = 0.30;
+      this.phaseTimer = 0.22;
       this.pendingClearRows = fullRows;
-      this.chainStep++;
-      this.combo = this.chainStep;
+      this.combo++;
 
       for (const r of fullRows) {
-        this.flashRows.push({ y: r, life: 0.36, maxLife: 0.36 });
+        this.flashRows.push({ y: r, life: 0.28, maxLife: 0.28 });
         for (let x = 0; x < W; x++) {
           const col = COLORS[this.grid[r][x]] ? COLORS[this.grid[r][x]][0] : "#38bdf8";
-          for (let p = 0; p < 7; p++) {
+          for (let p = 0; p < 6; p++) {
             this.particles.push({
               gx: x + 0.5, gy: r + 0.5,
-              vx: (Math.random() - 0.5) * 11, vy: 2.5 + Math.random() * 7.5,
-              rot: Math.random() * 6, vrot: (Math.random() - 0.5) * 14,
-              color: col, life: 0.72 + Math.random() * 0.35, size: 3.5 + Math.random() * 4.5
+              vx: (Math.random() - 0.5) * 10, vy: 2.0 + Math.random() * 6.5,
+              rot: Math.random() * 6, vrot: (Math.random() - 0.5) * 12,
+              color: col, life: 0.55 + Math.random() * 0.28, size: 3.5 + Math.random() * 4.0
             });
           }
         }
       }
 
-      // 1 cleared row = 1 point!
+      // Exact 1 cleared row = 1 point
       const gained = fullRows.length;
       this.score += gained;
       this.lines += gained;
-      this.level = 1 + Math.floor(this.lines / 5);
-      this.popups.push({ text: `+${gained} điểm`, x: W / 2, y: Math.min(H - 2, fullRows[0] + 1.2), life: 1.0 });
+      this.level = 1 + Math.floor(this.lines / 10);
+      this.popups.push({ text: `+${gained} điểm`, x: W / 2, y: Math.min(H - 2, fullRows[0] + 1.2), life: 0.95 });
 
-      if (window.BlockAudio) window.BlockAudio.playBreak(this.chainStep);
-      if (this.cb.onCombo && (gained >= 2 || this.chainStep >= 2)) {
-        this.cb.onCombo(this.chainStep >= 2 ? `LIÊN HOÀN x${this.chainStep}! (+${gained})` : `XÓA +${gained} HÀNG!`);
+      if (window.BlockAudio) window.BlockAudio.playBreak(gained);
+      if (this.cb.onCombo && gained >= 2) {
+        this.cb.onCombo(gained >= 4 ? `TETRIS! +${gained} HÀNG` : `XÓA +${gained} HÀNG!`);
       }
-      if (this.cb.onProgress) this.cb.onProgress(this.score, this.lines, this.level, this.chainStep, gained);
+      if (this.cb.onProgress) this.cb.onProgress(this.score, this.lines, this.level, this.combo, gained);
     }
 
-    // STEP 2 of Sequential Cascade: Remove cleared rows, then launch visible gravity fall for ALL leftover blocks above empty gaps!
-    finishClearAndStartGravityFall() {
-      // Clear ONLY the exploded rows in place (keeping upper blocks suspended at their current heights first)
-      for (const r of this.pendingClearRows) {
-        for (let x = 0; x < W; x++) this.grid[r][x] = 0;
-      }
+    finishClearStandard() {
+      const clearSet = new Set(this.pendingClearRows);
       this.pendingClearRows = [];
 
-      // Column-by-column gravity: EVERY leftover block above ANY empty gap drops down smoothly!
-      let anyFalling = false;
-      for (let x = 0; x < W; x++) {
-        let writeY = 0;
-        for (let readY = 0; readY < H; readY++) {
-          if (this.grid[readY][x] !== 0) {
-            if (writeY !== readY) {
-              const dist = readY - writeY;
-              this.grid[writeY][x] = this.grid[readY][x];
-              this.grid[readY][x] = 0;
-              this.fallOffsets[writeY][x] = dist;
-              this.fallVels[writeY][x] = 1.5; // Initial downward velocity -> accelerates smoothly with gravity!
-              anyFalling = true;
-            }
-            writeY++;
-          }
-        }
+      // Classic Tetris row shift: remove full rows & drop upper rows straight down (holes below stay intact!)
+      const nextGrid = [];
+      for (let y = 0; y < H; y++) {
+        if (!clearSet.has(y)) nextGrid.push(this.grid[y]);
       }
+      while (nextGrid.length < H) {
+        nextGrid.push(Array(W).fill(0));
+      }
+      this.grid = nextGrid;
 
-      if (anyFalling) {
-        this.phase = "FALLING";
-      } else {
-        this.finishCascadeOrNextStep();
-      }
-    }
-
-    // STEP 3 of Sequential Cascade: Always clear BOTTOM-MOST full row first -> drop -> re-check!
-    finishCascadeOrNextStep() {
-      const nextFull = this.findFullRows();
-      if (nextFull.length > 0) {
-        this.beginClearStep([nextFull[0]]);
-      } else {
-        this.phase = "PLAYING";
-        this.canHold = true;
-        this.spawnNext();
-      }
+      this.phase = "PLAYING";
+      this.canHold = true;
+      this.spawnNext();
     }
 
     lock() {
@@ -307,36 +231,22 @@ window.ModeClassic = (function () {
       }
       if (window.BlockAudio) window.BlockAudio.playLand();
 
-      this.chainStep = 0;
       const full = this.findFullRows();
       if (full.length > 0) {
-        this.beginClearStep([full[0]]);
+        this.beginClearRows(full);
       } else {
         this.combo = 0;
+        const high = this.grid[H - 4].some(v => v !== 0);
+        if (high && !this.dangerWarned && window.BlockVoice) {
+          this.dangerWarned = true;
+          window.BlockVoice.speak("danger", false);
+        } else if (!high) {
+          this.dangerWarned = false;
+        }
         if (this.cb.onProgress) this.cb.onProgress(this.score, this.lines, this.level, 0, 0);
         this.canHold = true;
         this.spawnNext();
       }
-    }
-
-    // Scripted 3-Stage Sequential Cascade Demo (so user can watch Clear -> Fall -> Clear -> Fall -> Clear!)
-    triggerCascadeDemo() {
-      this.grid = Array.from({ length: H }, () => Array(W).fill(0));
-      this.fallOffsets = Array.from({ length: H }, () => Array(W).fill(0));
-      this.fallVels = Array.from({ length: H }, () => Array(W).fill(0));
-      // Stage 1: Row 0 full (cyan) -> explodes first!
-      for (let x = 0; x < W; x++) this.grid[0][x] = 1;
-      // Stage 2: Row 1 missing col 4 & 5, while leftover gold blocks sit up at Row 3 col 4 & 5!
-      for (let x = 0; x < W; x++) if (x !== 4 && x !== 5) this.grid[1][x] = 2;
-      this.grid[3][4] = 2; this.grid[3][5] = 2;
-      // Stage 3: Row 2 missing col 2 & 7, while leftover pink blocks sit up at Row 5 col 2 & 7!
-      for (let x = 0; x < W; x++) if (x !== 2 && x !== 7) this.grid[2][x] = 5;
-      this.grid[5][2] = 5; this.grid[5][7] = 5;
-      // Extra leftover blocks on top at Row 7 so you see them drop cleanly too!
-      this.grid[7][1] = 4; this.grid[7][8] = 7;
-
-      this.chainStep = 0;
-      this.beginClearStep([0]);
     }
 
     update(dt) {
@@ -356,49 +266,19 @@ window.ModeClassic = (function () {
 
       if (this.gameOver) return;
 
-      // Handle Sequential Cascade Phases
       if (this.phase === "CLEARING") {
         this.phaseTimer -= dt;
         if (this.phaseTimer <= 0) {
-          this.finishClearAndStartGravityFall();
+          this.finishClearStandard();
         }
         return;
       }
 
-      if (this.phase === "FALLING") {
-        let stillFalling = false;
-        for (let y = 0; y < H; y++) {
-          for (let x = 0; x < W; x++) {
-            if (this.fallOffsets[y][x] > 0) {
-              this.fallVels[y][x] += 32.0 * dt; // Crisp visible gravity acceleration!
-              this.fallOffsets[y][x] -= this.fallVels[y][x] * dt;
-              if (this.fallOffsets[y][x] <= 0) {
-                this.fallOffsets[y][x] = 0;
-                this.fallVels[y][x] = 0;
-              } else {
-                stillFalling = true;
-              }
-            }
-          }
-        }
-        if (!stillFalling) {
-          if (window.BlockAudio) window.BlockAudio.playLand();
-          this.finishCascadeOrNextStep();
-        }
-        return;
-      }
-
-      // Normal PLAYING phase
+      // Standard Classic gravity only (no rising bottom floor!)
       this.fallTimer += dt;
       if (this.fallTimer >= this.getInterval()) {
         this.fallTimer = 0;
         if (!this.move(0, -1)) this.lock();
-      }
-
-      this.riseTimer += dt;
-      if (this.riseTimer >= this.getRiseInterval()) {
-        this.riseTimer = 0;
-        this.pushRisingRow();
       }
     }
 
@@ -474,12 +354,11 @@ window.ModeClassic = (function () {
         ctx.beginPath(); ctx.moveTo(ox, oy + y * cell); ctx.lineTo(ox + cell * W, oy + y * cell); ctx.stroke();
       }
 
-      // Placed grid (including rows currently flashing during CLEARING & blocks visibly dropping during FALLING!)
+      // Placed grid
       for (let y = 0; y < H; y++) {
         for (let x = 0; x < W; x++) {
           if (this.grid[y][x]) {
-            const drawY = y + this.fallOffsets[y][x];
-            this.drawTile(ctx, ox + x * cell, oy + (H - 1 - drawY) * cell, cell, this.grid[y][x], 1);
+            this.drawTile(ctx, ox + x * cell, oy + (H - 1 - y) * cell, cell, this.grid[y][x], 1);
           }
         }
       }
@@ -503,7 +382,7 @@ window.ModeClassic = (function () {
         ctx.restore();
       }
 
-      // Active piece only visible during PLAYING phase
+      // Active piece visible during PLAYING phase
       if (!this.gameOver && this.phase === "PLAYING") {
         const gy = this.getGhostY();
         for (const [dx, dy] of rotateCells(this.kind, this.rot)) {

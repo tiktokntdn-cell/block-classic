@@ -244,6 +244,7 @@
 
     const unitLabel = document.getElementById("hudUnitLabel");
     const hardHint = document.getElementById("hardHint");
+    const riseBarWrap = document.getElementById("riseBarWrap");
 
     if (mode === "classic") {
       gameCanvas.classList.remove("hidden");
@@ -252,6 +253,7 @@
       activeGame = new window.ModeClassic.ClassicGame(diff, callbacks);
       unitLabel.textContent = "HÀNG";
       hardHint.classList.add("hidden");
+      if (riseBarWrap) riseBarWrap.classList.add("hidden");
       document.getElementById("pauseModeLabel").textContent = `Classic (${["Easy", "Normal", "Hard"][diff]})`;
     } else if (mode === "normal") {
       gameCanvas.classList.remove("hidden");
@@ -259,6 +261,7 @@
       activeGame = new window.ModeNormal.NormalJewelGame(callbacks);
       unitLabel.textContent = "HÀNG";
       hardHint.classList.add("hidden");
+      if (riseBarWrap) riseBarWrap.classList.remove("hidden");
       document.getElementById("pauseModeLabel").textContent = "Normal • Đá Quý Đa Tầng";
     } else {
       gameCanvas.classList.add("hidden");
@@ -266,6 +269,7 @@
       activeGame = new window.ModeHard3D.Hard3DMahjongTower(callbacks);
       unitLabel.textContent = "VÒNG";
       hardHint.classList.remove("hidden");
+      if (riseBarWrap) riseBarWrap.classList.remove("hidden");
       document.getElementById("pauseModeLabel").textContent = "Hard • Tháp Trụ 3D WebGL";
     }
 
@@ -365,12 +369,12 @@
     });
   }
 
-  // Trigger live 3-stage sequential Clear -> Fall -> Re-Check cascade demo in current mode!
+  // Trigger live 3-stage sequential Clear -> Fall -> Re-Check cascade demo (Normal & Hard 3D)
   const btnTestCascade = document.getElementById("devTestCascade");
   if (btnTestCascade) {
     btnTestCascade.addEventListener("click", () => {
       window.BlockAudio.ensureCtx();
-      if (currentScreen !== "gameplay" || !activeGame) {
+      if (currentScreen !== "gameplay" || !activeGame || !activeGame.triggerCascadeDemo) {
         startMode("normal");
       }
       if (activeGame && activeGame.triggerCascadeDemo) {
@@ -610,10 +614,16 @@
     check(SCREENS.length === 10, "10 Premium UI screens + Titanium Phone Frame");
 
     const cTest = new window.ModeClassic.ClassicGame(1, {});
-    cTest.triggerCascadeDemo();
-    check(cTest.phase === "CLEARING" && cTest.score === 1, "Mode 1 Classic Stage 1 CLEARING pauses before drop");
-    stepSim(cTest, 80); // Run full 3-stage sequential Clear -> Fall -> Clear -> Fall -> Clear!
-    check(cTest.score >= 3 && cTest.phase === "PLAYING", "Mode 1 Classic sequential 3-stage cascade (=3 pts)");
+    for (let x = 0; x < 10; x++) cTest.grid[0][x] = 1; // Full row 0
+    cTest.grid[1][4] = 0; // Empty hole at (4, 1)
+    cTest.grid[2][4] = 3; // Upper block sitting above hole at (4, 2)
+    cTest.beginClearRows([0]);
+    check(cTest.phase === "CLEARING" && cTest.score === 1, "Mode 1 Classic clears 1 full row = +1 pt");
+    stepSim(cTest, 10);
+    check(
+      cTest.phase === "PLAYING" && cTest.grid[0][4] === 0 && cTest.grid[1][4] === 3 && !cTest.getRiseProgress,
+      "Mode 1 Classic pure Tetris: no rising floor & keeps empty hole below upper blocks"
+    );
 
     const nTest = new window.ModeNormal.NormalJewelGame({});
     nTest.triggerCascadeDemo();
