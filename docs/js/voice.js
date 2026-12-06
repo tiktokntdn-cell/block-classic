@@ -1,10 +1,8 @@
-// Cute & Cheeky Vietnamese Female / Kid Voice Announcer ("Giọng Nữ / Em Bé Mỏ Hỗn" 👶🎀)
+// Bilingual Cute & Cheeky Voice Announcer (🇻🇳 Vietnamese Hoài My + 🇬🇧 English AnaNeural Kid Voice!)
 // - Speaks on EVERY SINGLE cleared row/ring (zero cooldown blocking!)
-// - Rich mix of playful teasing (chọc ghẹo vui), cute encouragement (khuyến khích), and spicy mỏ hỗn (cà khịa cực mặn)
-// - Uses pre-rendered Vietnamese female MP3 clips (HoaiMyNeural / Google vi-VN female) so EVERY device plays
-//   a genuine pleasant female/kid voice — NEVER falling back to Windows' deep male "Microsoft An" SAPI voice!
+// - Automatically follows selected language (VI -> 36 Vietnamese female MP3s | EN -> 27 English AnaNeural kid MP3s)
 window.BlockVoice = (function () {
-  const LINES = {
+  const LINES_VI = {
     single: [
       "Hihi, xếp cũng được đó chớ! Mới có một hàng à nha!",
       "Ủa tưởng sao, hóa ra cũng biết xếp giống con đó hihi!",
@@ -55,15 +53,55 @@ window.BlockVoice = (function () {
     ]
   };
 
+  const LINES_EN = {
+    single: [
+      "Hehe, not bad! One row down, keep it going!",
+      "Ooh, look at you clearing rows like a pro!",
+      "Lucky clear! Don't celebrate too early, hehe!",
+      "Nice move! Your fingers are getting super fast!",
+      "Boom! One line gone, let's get another one!",
+      "Awesome job! You're totally warming up now!",
+      "Wait, was that skill or pure luck? Hehe!",
+      "Sweet clear! Keep stacking, high score is waiting!",
+      "Ooh fancy! Just one row though, show me more!",
+      "Yay! You did it! Keep that rhythm going!"
+    ],
+    combo: [
+      "Whoa! Easy there champ, you're totally on fire!",
+      "Boom shakalaka! That combo was insane, hehe!",
+      "Ten out of ten! Teach me your secret moves!",
+      "Unstoppable! Even the blocks are scared of you!",
+      "OMG! Watch out or you'll crack the screen!",
+      "Legendary combo! You're the boss of this tower!"
+    ],
+    mega: [
+      "NO WAY! Are you hacking?! Confess right now, hehe!",
+      "Mind blown! You just wiped the whole tower clean!",
+      "Absolute god mode! Take me as your apprentice!",
+      "Kaboom! Block stacking champion is right here!"
+    ],
+    danger: [
+      "Uh oh, you're almost at the ceiling! Don't panic!",
+      "Careful! Things are getting super spicy up there!"
+    ],
+    gameover: [
+      "Hehe, game over! Take a sip of water and crush it next round!",
+      "Oopsie! Too tall! Hit replay and show them who's boss!",
+      "So close! One more round, I know you got this!"
+    ],
+    record: [
+      "WHOA! New high score! You're an absolute legend!",
+      "Record shattered! Brag about this one, hehe!"
+    ]
+  };
+
   let lastSpokenAt = 0;
   let bubbleTimer = null;
   let shuffledBags = {};
 
-  // Single reusable HTMLAudioElement for instant MP3 playback on iOS Safari, Android & Desktop
   const player = new Audio();
   player.preload = "auto";
 
-  // Pre-warm audio element on first user interaction for iOS Safari autoplay policy
   let unlocked = false;
   function unlockAudio() {
     if (unlocked) return;
@@ -83,18 +121,23 @@ window.BlockVoice = (function () {
   window.addEventListener("pointerdown", unlockAudio, { once: true, passive: true });
   window.addEventListener("keydown", unlockAudio, { once: true, passive: true });
 
-  // Bag-shuffle picker so consecutive row clears NEVER repeat the same line until all lines are heard!
-  function pickLineObj(category) {
-    const arr = LINES[category] || LINES.single;
-    if (!shuffledBags[category] || shuffledBags[category].length === 0) {
+  function currentLang() {
+    return (window.BlockI18n && window.BlockI18n.getLang) ? window.BlockI18n.getLang() : "vi";
+  }
+
+  function pickLineObj(lang, category) {
+    const bank = lang === "en" ? LINES_EN : LINES_VI;
+    const arr = bank[category] || bank.single;
+    const bagKey = lang + "_" + category;
+    if (!shuffledBags[bagKey] || shuffledBags[bagKey].length === 0) {
       const indices = arr.map((_, i) => i);
       for (let i = indices.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         [indices[i], indices[j]] = [indices[j], indices[i]];
       }
-      shuffledBags[category] = indices;
+      shuffledBags[bagKey] = indices;
     }
-    const idx = shuffledBags[category].pop();
+    const idx = shuffledBags[bagKey].pop();
     return { idx, text: arr[idx] };
   }
 
@@ -110,42 +153,23 @@ window.BlockVoice = (function () {
     }, 3600);
   }
 
-  function playFemaleFallbackTTS(line) {
-    // Only ever use Web Speech API if an explicit FEMALE Vietnamese voice exists (never male Windows "An"!)
-    if (!("speechSynthesis" in window)) return;
-    try {
-      const voices = window.speechSynthesis.getVoices() || [];
-      const femaleVi = voices.find(v =>
-        /vi/i.test(v.lang) &&
-        /linh|hoaimy|hoài my|my|nu|female|google/i.test(v.name) &&
-        !/nam|male|\ban\b/i.test(v.name)
-      );
-      if (!femaleVi) return;
-      window.speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance(line);
-      utter.lang = "vi-VN";
-      utter.voice = femaleVi;
-      utter.pitch = 1.65;
-      utter.rate = 1.12;
-      window.speechSynthesis.speak(utter);
-    } catch (e) {}
-  }
-
   function speak(category, force) {
     const settings = window.BlockState && window.BlockState.data.settings;
     if (settings && settings.voiceTaunt === false) return;
 
     const now = performance.now();
-    // Only tiny 180ms debounce for non-forced events; row clears ALWAYS pass force=true so EVERY cleared row speaks!
     if (!force && now - lastSpokenAt < 180) return;
     lastSpokenAt = now;
 
-    const cat = LINES[category] ? category : "single";
-    const picked = pickLineObj(cat);
+    const lang = currentLang();
+    const bank = lang === "en" ? LINES_EN : LINES_VI;
+    const cat = bank[category] ? category : "single";
+    const picked = pickLineObj(lang, cat);
     showBubble(picked.text, cat);
 
     if (!settings || settings.sfx !== false) {
-      const clipUrl = `audio/voices/${cat}_${picked.idx}.mp3?v=12`;
+      const folder = lang === "en" ? "audio/voices_en" : "audio/voices";
+      const clipUrl = `${folder}/${cat}_${picked.idx}.mp3?v=13`;
       try {
         if ("speechSynthesis" in window) window.speechSynthesis.cancel();
         player.pause();
@@ -154,24 +178,17 @@ window.BlockVoice = (function () {
         player.src = clipUrl;
         player.currentTime = 0;
         const p = player.play();
-        if (p && p.catch) {
-          p.catch(() => {
-            playFemaleFallbackTTS(picked.text);
-          });
-        }
-      } catch (e) {
-        playFemaleFallbackTTS(picked.text);
-      }
+        if (p && p.catch) p.catch(() => {});
+      } catch (e) {}
     }
     return picked.text;
   }
 
-  // ALWAYS speak on EVERY single cleared row/ring (force = true!)
   function announceClear(unitsNow, combo) {
     if (unitsNow >= 4 || combo >= 4) return speak("mega", true);
     if (unitsNow >= 2 || combo >= 2) return speak("combo", true);
     if (unitsNow >= 1) return speak("single", true);
   }
 
-  return { speak, announceClear, LINES };
+  return { speak, announceClear, LINES: LINES_VI, LINES_EN };
 })();

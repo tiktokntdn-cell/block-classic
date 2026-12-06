@@ -389,27 +389,35 @@ window.BlockWeather = (function () {
       }
     }
 
+    const lang = window.BlockI18n ? window.BlockI18n.getLang() : "vi";
+    const locNames = (window.BlockI18n && window.BlockI18n.t("weatherNames")) || NAMES_VI;
+    const locMoods = (window.BlockI18n && window.BlockI18n.t("weatherMoods")) || MOODS;
+    const wName = locNames[current.condition] || NAMES_VI[current.condition];
+    const wMood = locMoods[current.condition] || MOODS[current.condition];
+
     const tempStr = current.tempC !== null && current.tempC !== undefined ? ` ${Math.round(current.tempC)}°C` : "";
     const shortCity = current.cityName ? current.cityName.split(",")[0] : "";
     const timeBadge = current.updatedTimeStr ? ` • ${current.updatedTimeStr}` : "";
 
     if (iconEl) iconEl.textContent = ICONS[current.condition];
-    if (mainEl) mainEl.textContent = `${NAMES_VI[current.condition]}${tempStr}`;
+    if (mainEl) mainEl.textContent = `${wName}${tempStr}`;
     if (srcEl) srcEl.textContent = current.isPreviewOverride
-      ? `Xem thử • Bấm để về thực tế`
+      ? (lang === "en" ? "Preview • Tap for Live" : "Xem thử • Bấm để về thực tế")
       : `📍 ${shortCity}${timeBadge}`;
 
     if (moodEl) {
       moodEl.textContent = current.isPreviewOverride
-        ? `${MOODS[current.condition]} (Đang xem thử)`
-        : `📍 ${current.cityName}${tempStr} — ${MOODS[current.condition]}`;
+        ? `${wMood} (${lang === "en" ? "Preview" : "Đang xem thử"})`
+        : `📍 ${current.cityName}${tempStr} — ${wMood}`;
     }
 
     if (setSrc) setSrc.textContent = current.source;
     if (setDesc) {
-      setDesc.textContent = `📍 ${current.cityName} • ${NAMES_VI[current.condition]}${tempStr} (Mây ${current.cloudPct}%, Mưa ${current.precipMm}mm) • Cập nhật lúc ${current.updatedTimeStr || "--:--"}`;
+      setDesc.textContent = lang === "en"
+        ? `📍 ${current.cityName} • ${wName}${tempStr} (Clouds ${current.cloudPct}%, Rain ${current.precipMm}mm) • Updated ${current.updatedTimeStr || "--:--"}`
+        : `📍 ${current.cityName} • ${wName}${tempStr} (Mây ${current.cloudPct}%, Mưa ${current.precipMm}mm) • Cập nhật lúc ${current.updatedTimeStr || "--:--"}`;
     }
-    if (devW) devW.textContent = `${NAMES_VI[current.condition]}${tempStr} (${shortCity})`;
+    if (devW) devW.textContent = `${wName}${tempStr} (${shortCity})`;
 
     if (window.BlockAudio) window.BlockAudio.updateWeatherAmbience(current.condition);
   }

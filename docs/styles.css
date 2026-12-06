@@ -964,6 +964,34 @@ body {
   cursor: pointer;
 }
 .loc-chip:hover { border-color: #38bdf8; background: rgba(56, 189, 248, 0.18); }
+.lang-quick-pill {
+  padding: 5px 8px;
+  border-radius: 99px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(15, 23, 42, 0.72);
+  color: #f8fafc;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.lang-quick-pill:active { transform: scale(0.95); }
+.lang-pill-row { display: flex; gap: 5px; flex-shrink: 0; }
+.lang-pill {
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.08);
+  color: #cbd5e1;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.lang-pill.active {
+  background: linear-gradient(135deg, #38bdf8, #6366f1);
+  border-color: #7dd3fc;
+  color: #fff;
+}
 .interstitial-card h3 { margin: 8px 0 6px; }
 .interstitial-card code { font-size: 10px; color: #38bdf8; }
 .small-note { font-size: 11px; color: var(--text-dim); margin: 8px 0 10px; line-height: 1.4; }

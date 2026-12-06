@@ -96,11 +96,14 @@
     applyTheme(d.settings.activeTheme);
     renderAchievementsList();
     renderThemesList();
+    if (window.BlockI18n) window.BlockI18n.applyDOM();
   }
+  window.__refreshBlockUI = refreshAllUI;
 
   function renderAchievementsList() {
     const box = document.getElementById("achievementsList");
     const unlocked = window.BlockState.data.unlockedAchievements;
+    const isEn = window.BlockI18n && window.BlockI18n.getLang() === "en";
     box.innerHTML = "";
     window.BlockState.ACHIEVEMENTS.forEach(a => {
       const done = unlocked.includes(a.id);
@@ -108,8 +111,8 @@
       card.className = "ach-card" + (done ? " unlocked" : "");
       card.innerHTML = `
         <div>
-          <h4>${done ? "✅" : "🔒"} ${a.title}</h4>
-          <p>${a.desc}</p>
+          <h4>${done ? "✅" : "🔒"} ${isEn && a.titleEn ? a.titleEn : a.title}</h4>
+          <p>${isEn && a.descEn ? a.descEn : a.desc}</p>
         </div>
         <div class="ach-reward">+${a.reward} 🪙</div>
       `;
@@ -120,6 +123,8 @@
   function renderThemesList() {
     const box = document.getElementById("themesList");
     const d = window.BlockState.data;
+    const lblActive = window.BlockI18n ? window.BlockI18n.t("themeActive") : "Đang dùng";
+    const lblUse = window.BlockI18n ? window.BlockI18n.t("themeUse") : "Chọn";
     box.innerHTML = "";
     window.BlockState.THEMES.forEach(t => {
       const owned = d.unlockedThemes.includes(t.id);
@@ -133,7 +138,7 @@
           <p>${t.desc}</p>
         </div>
         <button class="theme-action-btn ${active ? "active" : ""}">
-          ${active ? "ĐANG DÙNG" : (owned ? "CHỌN" : `🔓 ${t.cost} 🪙`)}
+          ${active ? lblActive : (owned ? lblUse : `🔓 ${t.cost} 🪙`)}
         </button>
       `;
       card.querySelector("button").addEventListener("click", () => {
@@ -251,7 +256,7 @@
       gameCanvas3D.classList.add("hidden");
       const diff = window.BlockState.data.settings.classicDifficulty;
       activeGame = new window.ModeClassic.ClassicGame(diff, callbacks);
-      unitLabel.textContent = "HÀNG";
+      unitLabel.textContent = window.BlockI18n ? window.BlockI18n.t("hudLines") : "HÀNG";
       hardHint.classList.add("hidden");
       if (riseBarWrap) riseBarWrap.classList.add("hidden");
       document.getElementById("pauseModeLabel").textContent = `Classic (${["Easy", "Normal", "Hard"][diff]})`;
@@ -259,18 +264,18 @@
       gameCanvas.classList.remove("hidden");
       gameCanvas3D.classList.add("hidden");
       activeGame = new window.ModeNormal.NormalJewelGame(callbacks);
-      unitLabel.textContent = "HÀNG";
+      unitLabel.textContent = window.BlockI18n ? window.BlockI18n.t("hudLines") : "HÀNG";
       hardHint.classList.add("hidden");
       if (riseBarWrap) riseBarWrap.classList.remove("hidden");
-      document.getElementById("pauseModeLabel").textContent = "Normal • Đá Quý Đa Tầng";
+      document.getElementById("pauseModeLabel").textContent = "Normal • Jewel Cascade";
     } else {
       gameCanvas.classList.add("hidden");
       gameCanvas3D.classList.remove("hidden");
       activeGame = new window.ModeHard3D.Hard3DMahjongTower(callbacks);
-      unitLabel.textContent = "VÒNG";
+      unitLabel.textContent = window.BlockI18n ? window.BlockI18n.t("hudRings") : "VÒNG";
       hardHint.classList.remove("hidden");
       if (riseBarWrap) riseBarWrap.classList.remove("hidden");
-      document.getElementById("pauseModeLabel").textContent = "Hard • Tháp Trụ 3D WebGL";
+      document.getElementById("pauseModeLabel").textContent = "Hard • 3D Cylinder Tower";
     }
 
     document.getElementById("hudScore").textContent = "0";
@@ -466,6 +471,23 @@
     else if (e.key === " ") { e.preventDefault(); activeGame.hardDrop(); }
     else if ((e.key === "c" || e.key === "C") && activeGame.hold) { activeGame.hold(); }
     else if (e.key === "Escape") { paused = true; navigateTo("pause"); }
+  });
+
+  // Language Quick Switcher (Menu top bar + Settings pills)
+  const btnQuickLang = document.getElementById("btnQuickLang");
+  if (btnQuickLang) {
+    btnQuickLang.addEventListener("click", () => {
+      if (!window.BlockI18n) return;
+      window.BlockI18n.toggleLang();
+      showToast(window.BlockI18n.t("langSwitchedToast"));
+    });
+  }
+  document.querySelectorAll(".lang-pill").forEach(btn => {
+    btn.addEventListener("click", () => {
+      if (!window.BlockI18n) return;
+      window.BlockI18n.setLang(btn.dataset.lang, true);
+      showToast(window.BlockI18n.t("langSwitchedToast"));
+    });
   });
 
   // Settings & Weather

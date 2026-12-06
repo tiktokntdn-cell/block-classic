@@ -40,14 +40,11 @@ signing_block = """    signingConfigs {
             keyPassword System.getenv('KEYSTORE_PASSWORD')
         }
     }
-    buildTypes {"""
+    buildTypes {
+        release {
+            signingConfig signingConfigs.release"""
 
-bg = bg.replace("    buildTypes {", signing_block, 1)
-bg = bg.replace(
-    "        release {\n",
-    "        release {\n            signingConfig signingConfigs.release\n",
-    1
-)
+bg = re.sub(r"    buildTypes\s*\{\s*\n\s*release\s*\{", signing_block, bg, count=1)
 bg = re.sub(r"versionCode\s+\d+", "versionCode 1", bg)
 bg = re.sub(r'versionName\s+"[^"]+"', 'versionName "1.0.0"', bg)
 with open(bg_path, "w", encoding="utf-8") as f:

@@ -11,17 +11,26 @@ window.BlockState = (function () {
   ];
 
   const ACHIEVEMENTS = [
-    { id: "first_clear", title: "Phá Gạch Đầu Tiên", desc: "Xóa hàng hoặc phá vòng 3D đầu tiên (1 hàng = 1 điểm).", reward: 50 },
-    { id: "classic_5k", title: "Cao Thủ Classic", desc: "Đạt 15 điểm (xóa 15 hàng) ở chế độ Classic.", reward: 100 },
-    { id: "classic_hard_master", title: "Tốc Độ Ánh Sáng", desc: "Đạt 10 điểm ở Classic độ khó Hard.", reward: 150 },
-    { id: "normal_cascade_3", title: "Chuỗi Đá Quý x3", desc: "Tạo chuỗi combo x3 liên hoàn ở chế độ Normal.", reward: 120 },
-    { id: "normal_10k", title: "Vua Đá Quý", desc: "Đạt 20 điểm ở chế độ Normal Jewel.", reward: 200 },
-    { id: "hard_first_ring", title: "Phá Vòng 3D", desc: "Phá hủy vòng trụ 3D 360° đầu tiên ở Hard 3D.", reward: 150 },
-    { id: "hard_chain_rings", title: "Động Đất Tháp 3D", desc: "Phá 2+ vòng cùng lúc (+Chủ đề Jade Temple).", reward: 250, unlockTheme: "jade_temple" },
-    { id: "hard_10_rings", title: "Bậc Thầy Tháp 3D", desc: "Phá tổng cộng 10 vòng trụ 3D.", reward: 300 },
-    { id: "weather_sync", title: "Thợ Săn Thời Tiết", desc: "Đồng bộ thời tiết thực tế từ Open-Meteo.", reward: 75 },
-    { id: "veteran_10", title: "Chiến Binh Bền Bỉ", desc: "Hoàn thành 10 ván chơi.", reward: 200 }
+    { id: "first_clear", title: "Phá Gạch Đầu Tiên", titleEn: "First Clear", desc: "Xóa hàng hoặc phá vòng 3D đầu tiên (1 hàng = 1 điểm).", descEn: "Clear your first row or 3D ring (1 row = 1 pt).", reward: 50 },
+    { id: "classic_5k", title: "Cao Thủ Classic", titleEn: "Classic Pro", desc: "Đạt 15 điểm (xóa 15 hàng) ở chế độ Classic.", descEn: "Score 15 pts (15 rows) in Classic mode.", reward: 100 },
+    { id: "classic_hard_master", title: "Tốc Độ Ánh Sáng", titleEn: "Speed Master", desc: "Đạt 10 điểm ở Classic độ khó Hard.", descEn: "Score 10 pts in Classic Hard difficulty.", reward: 150 },
+    { id: "normal_cascade_3", title: "Chuỗi Đá Quý x3", titleEn: "Jewel Cascade x3", desc: "Tạo chuỗi combo x3 liên hoàn ở chế độ Normal.", descEn: "Trigger a 3x chain cascade in Normal mode.", reward: 120 },
+    { id: "normal_10k", title: "Vua Đá Quý", titleEn: "Jewel Monarch", desc: "Đạt 20 điểm ở chế độ Normal Jewel.", descEn: "Score 20 pts in Normal Jewel mode.", reward: 200 },
+    { id: "hard_first_ring", title: "Phá Vòng 3D", titleEn: "3D Ring Breaker", desc: "Phá hủy vòng trụ 3D 360° đầu tiên ở Hard 3D.", descEn: "Destroy your first 360° ring in Hard 3D.", reward: 150 },
+    { id: "hard_chain_rings", title: "Động Đất Tháp 3D", titleEn: "Tower Quake", desc: "Phá 2+ vòng cùng lúc (+Chủ đề Jade Temple).", descEn: "Destroy 2+ rings at once (+Jade Temple theme).", reward: 250, unlockTheme: "jade_temple" },
+    { id: "hard_10_rings", title: "Bậc Thầy Tháp 3D", titleEn: "3D Tower Master", desc: "Phá tổng cộng 10 vòng trụ 3D.", descEn: "Destroy 10 total 3D tower rings.", reward: 300 },
+    { id: "weather_sync", title: "Thợ Săn Thời Tiết", titleEn: "Weather Hunter", desc: "Đồng bộ thời tiết thực tế từ Open-Meteo.", descEn: "Sync live real-time weather via Open-Meteo.", reward: 75 },
+    { id: "veteran_10", title: "Chiến Binh Bền Bỉ", titleEn: "Dedicated Player", desc: "Hoàn thành 10 ván chơi.", descEn: "Complete 10 total matches.", reward: 200 }
   ];
+
+  function detectDefaultLang() {
+    try {
+      const nav = (navigator.language || "vi").toLowerCase();
+      return nav.startsWith("vi") ? "vi" : "en";
+    } catch (e) {
+      return "vi";
+    }
+  }
 
   function defaultData() {
     return {
@@ -38,6 +47,7 @@ window.BlockState = (function () {
       unlockedAchievements: [],
       unlockedThemes: ["obsidian_neon", "royal_jewel"],
       settings: {
+        lang: detectDefaultLang(),
         sfx: true,
         music: true,
         weather: true,
