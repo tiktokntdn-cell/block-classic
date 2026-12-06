@@ -1,24 +1,28 @@
-// Real-Time Weather System powered by Open-Meteo (with honest Cached Offline & Default Fallback handling)
-// Drives BOTH rich animated sky scenery (sunbeams, parallax clouds, rain splashes, jagged forked lightning, shooting stars)
-// AND live weather-reactive UI themes + mood banner across the entire game!
+// Real-Time Weather Engine powered by Open-Meteo + Real Location (GPS -> IP Region fallback) + Vietnamese City Name
+// Automatically updates on startup, every 5 minutes, and when returning to the app!
+// Uses WMO code + real precipitation (mm) + cloud_cover (%) + is_day + local clock so it never falsely shows rain on dry sunny days.
 window.BlockWeather = (function () {
   const NAMES_VI = ["Trời Nắng", "Nhiều Mây", "Trời Mưa", "Mưa Lớn", "Giông Bão", "Đêm Sao"];
   const CLASSES = ["weather-sunny", "weather-cloudy", "weather-rain", "weather-heavyrain", "weather-thunderstorm", "weather-night"];
   const ICONS = ["☀️", "☁️", "🌧️", "⛈️", "⚡", "🌙"];
   const MOODS = [
-    "☀️ Nắng rực rỡ — Xếp gạch lấy năng lượng thôi!",
-    "☁️ Trời dịu mát nhiều mây — Phá kỷ lục cực êm!",
-    "🌧️ Ngoài trời đang mưa — Chơi game nghe tiếng mưa siêu chill!",
-    "⛈️ Mưa rơi tầm tã — Ở nhà nổ tháp 3D cho ấm tay!",
-    "⚡ Sấm chớp giông bão — Combo nổ banh nóc luôn!",
-    "🌙 Đêm sao lung linh — Thư giãn vài ván trước khi ngủ!"
+    "☀️ Trời nắng đẹp — Xếp gạch lấy năng lượng thôi!",
+    "☁️ Trời nhiều mây dịu mát — Phá kỷ lục cực êm!",
+    "🌧️ Khu vực của bạn đang có mưa — Nghe tiếng mưa cực chill!",
+    "⛈️ Khu vực đang mưa lớn — Ở nhà nổ tháp 3D cho ấm tay!",
+    "⚡ Khu vực đang có giông bão — Combo nổ banh nóc luôn!",
+    "🌙 Trời đã tối với bầu trời sao — Thư giãn vài ván nhé!"
   ];
 
   let current = {
     condition: 0,
-    source: "Mặc định Offline",
+    source: "Đang cập nhật...",
     tempC: null,
-    label: "Mặc định theo giờ máy"
+    precipMm: 0,
+    cloudPct: 0,
+    cityName: "Đang định vị...",
+    updatedTimeStr: "",
+    isPreviewOverride: false
   };
 
   let canvas = null;
@@ -33,13 +37,30 @@ window.BlockWeather = (function () {
   let lightningAlpha = 0;
   let nextLightning = 2.6;
   let nextMeteor = 3.2;
+  let autoRefreshTimer = null;
 
-  function mapWmo(code, isDay) {
+  function formatHHMM(dateObj) {
+    const d = dateObj || new Date();
+    return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+  }
+
+  // Accurate tropical-aware mapping using WMO code + real precipitation (mm) + cloud cover (%) + is_day
+  function mapRealWeather(code, isDay, precipMm, cloudPct) {
+    const p = Number(precipMm) || 0;
+    const cl = Number(cloudPct) || 0;
+
+    // 1. Thunderstorm (WMO 95, 96, 99)
     if (code >= 95) return 4;
-    if (code === 65 || code === 67 || code === 82) return 3;
-    if ((code >= 51 && code <= 63) || code === 66 || code === 80 || code === 81) return 2;
+    // 2. Heavy Rain (WMO 65, 67, 82 or >= 4mm/h)
+    if (code === 65 || code === 67 || code === 82 || p >= 4.0) return 3;
+    // 3. Real Measurable Rain (WMO 53-63, 66, 80, 81, or precipitation >= 0.4mm)
+    // Note: WMO 51 with < 0.4mm trace humidity in tropical zones is treated by cloud cover so dry mornings don't falsely rain!
+    if ((code >= 53 && code <= 63) || code === 66 || code === 80 || code === 81 || p >= 0.4) return 2;
+    // 4. Nighttime (real sunset/sunrise from Open-Meteo is_day === 0)
     if (!isDay) return 5;
-    if (code === 2 || code === 3 || code === 45 || code === 48) return 1;
+    // 5. Cloudy / Overcast (WMO 2, 3, 45, 48 or high cloud cover >= 65%)
+    if (code === 3 || code === 45 || code === 48 || cl >= 65) return 1;
+    // 6. Sunny / Bright Day
     return 0;
   }
 
@@ -61,36 +82,56 @@ window.BlockWeather = (function () {
       motes.push({ x: Math.random() * 400, y: Math.random() * 800, r: 1.4 + Math.random() * 2.6, vy: -14 - Math.random() * 22, phase: Math.random() * 6 });
     }
 
-    // Load cached real Open-Meteo reading or honest local-clock default (never fabricates live data)
+    // Immediate offline-safe state while real-time sync fetches in the background (<1s)
     const saved = window.BlockState.data.lastWeather;
-    if (saved && typeof saved.condition === "number") {
+    const now = Date.now();
+    const isFreshCache = saved && typeof saved.condition === "number" && saved.updatedAt && (now - saved.updatedAt) < 1000 * 60 * 60 * 3;
+    if (isFreshCache) {
       current = {
         condition: saved.condition,
         source: "Lưu Offline",
         tempC: saved.tempC,
-        label: saved.label || "Vị trí gần nhất"
+        precipMm: saved.precipMm || 0,
+        cloudPct: saved.cloudPct || 0,
+        cityName: saved.cityName || saved.label || "Vị trí gần nhất",
+        updatedTimeStr: saved.updatedTimeStr || "",
+        isPreviewOverride: false
       };
     } else {
       const hr = new Date().getHours();
-      const night = hr < 6 || hr >= 19;
+      const night = hr < 6 || hr >= 18;
       current = {
         condition: night ? 5 : 0,
-        source: "Mặc định Offline",
+        source: navigator.onLine ? "Đang đồng bộ..." : "Mặc định Offline",
         tempC: null,
-        label: night ? "Ban đêm (giờ máy)" : "Ban ngày (giờ máy)"
+        precipMm: 0,
+        cloudPct: 0,
+        cityName: navigator.onLine ? "Đang lấy vị trí..." : "Chế độ Offline",
+        updatedTimeStr: formatHHMM(),
+        isPreviewOverride: false
       };
     }
 
     notifyUI();
-    // Auto-attempt real Open-Meteo sync silently if online & permission already granted
-    trySilentAutoSync();
-  }
 
-  function trySilentAutoSync() {
-    if (!navigator.onLine || !navigator.permissions || !navigator.geolocation) return;
-    navigator.permissions.query({ name: "geolocation" }).then((perm) => {
-      if (perm.state === "granted") syncWithGeolocation();
-    }).catch(() => {});
+    // ALWAYS auto-sync real-time weather on startup if online!
+    if (navigator.onLine) {
+      syncAutoRealTime(false);
+    }
+
+    // Auto-refresh real-time weather every 5 minutes + whenever user returns to app
+    if (autoRefreshTimer) clearInterval(autoRefreshTimer);
+    autoRefreshTimer = setInterval(() => {
+      if (navigator.onLine && !current.isPreviewOverride) {
+        syncAutoRealTime(false);
+      }
+    }, 5 * 60 * 1000);
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && navigator.onLine && !current.isPreviewOverride) {
+        syncAutoRealTime(false);
+      }
+    });
   }
 
   function resize() {
@@ -99,23 +140,76 @@ window.BlockWeather = (function () {
     canvas.height = canvas.clientHeight || 796;
   }
 
-  async function fetchRealOpenMeteo(lat, lon, label) {
-    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&current=temperature_2m,weather_code,is_day&timezone=auto`;
-    const resp = await fetch(url);
-    if (!resp.ok) throw new Error("Open-Meteo HTTP " + resp.status);
-    const json = await resp.json();
+  async function resolveVietnameseCityName(lat, lon, fallbackName) {
+    try {
+      const url = `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&localityLanguage=vi`;
+      const res = await fetch(url);
+      if (res.ok) {
+        const g = await res.json();
+        const area = g.locality || g.city || g.principalSubdivision;
+        const prov = g.principalSubdivision || g.city;
+        if (area && prov && area !== prov) return `${area}, ${prov}`;
+        if (prov || area) return prov || area;
+      }
+    } catch (e) {}
+    return fallbackName || "Khu vực hiện tại";
+  }
+
+  async function fetchIpRegionCoords() {
+    const providers = [
+      {
+        url: "https://get.geojs.io/v1/ip/geo.json",
+        parse: (j) => ({ lat: parseFloat(j.latitude), lon: parseFloat(j.longitude), name: j.city || j.region })
+      },
+      {
+        url: "https://ipwho.is/",
+        parse: (j) => ({ lat: parseFloat(j.latitude), lon: parseFloat(j.longitude), name: j.city || j.region })
+      }
+    ];
+    for (const p of providers) {
+      try {
+        const r = await fetch(p.url);
+        if (!r.ok) continue;
+        const j = await r.json();
+        const parsed = p.parse(j);
+        if (!isNaN(parsed.lat) && !isNaN(parsed.lon)) return parsed;
+      } catch (e) {}
+    }
+    return null;
+  }
+
+  async function fetchRealOpenMeteo(lat, lon, fallbackCity, sourceTag) {
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&current=temperature_2m,weather_code,is_day,precipitation,cloud_cover&timezone=auto`;
+    const [wResp, viCity] = await Promise.all([
+      fetch(url),
+      resolveVietnameseCityName(lat, lon, fallbackCity)
+    ]);
+    if (!wResp.ok) throw new Error("Open-Meteo HTTP " + wResp.status);
+    const json = await wResp.json();
     if (!json || !json.current) throw new Error("Invalid Open-Meteo payload");
-    const cond = mapWmo(json.current.weather_code, json.current.is_day === 1);
+
+    const cur = json.current;
+    const cond = mapRealWeather(cur.weather_code, cur.is_day === 1, cur.precipitation, cur.cloud_cover);
+    const timeStr = formatHHMM();
+
     current = {
       condition: cond,
-      source: "Open-Meteo Thực",
-      tempC: json.current.temperature_2m,
-      label: label || "GPS thực tế"
+      source: sourceTag || "Thời tiết thực",
+      tempC: cur.temperature_2m,
+      precipMm: cur.precipitation || 0,
+      cloudPct: cur.cloud_cover || 0,
+      cityName: viCity,
+      updatedTimeStr: timeStr,
+      isPreviewOverride: false
     };
+
     window.BlockState.data.lastWeather = {
       condition: cond,
       tempC: current.tempC,
-      label: current.label,
+      precipMm: current.precipMm,
+      cloudPct: current.cloudPct,
+      cityName: viCity,
+      updatedTimeStr: timeStr,
       updatedAt: Date.now()
     };
     window.BlockState.save();
@@ -124,45 +218,76 @@ window.BlockWeather = (function () {
     return current;
   }
 
-  function syncWithGeolocation() {
-    return new Promise((resolve) => {
-      if (!navigator.onLine) {
-        notifyUI();
-        resolve(current);
-        return;
-      }
-      if (navigator.geolocation) {
-        navigator.geolocation.getCurrentPosition(
-          async (pos) => {
-            try {
-              const res = await fetchRealOpenMeteo(pos.coords.latitude, pos.coords.longitude, "GPS thực tế");
-              resolve(res);
-            } catch (e) {
-              resolve(current);
-            }
-          },
-          () => {
-            notifyUI();
-            resolve(current);
-          },
-          { timeout: 6000 }
-        );
-      } else {
-        resolve(current);
-      }
+  // Smart real-time sync:
+  // - If requestExactGps === true (user tapped Weather Pill / Sync button): prompts for exact GPS first, falls back to IP region if denied.
+  // - If requestExactGps === false (automatic startup): uses GPS silently if already granted, otherwise immediately uses real IP region!
+  async function syncAutoRealTime(requestExactGps) {
+    if (!navigator.onLine) {
+      notifyUI();
+      return current;
+    }
+
+    current.isPreviewOverride = false;
+
+    const tryGps = () => new Promise((resolve) => {
+      if (!navigator.geolocation) { resolve(null); return; }
+      navigator.geolocation.getCurrentPosition(
+        (pos) => resolve({ lat: pos.coords.latitude, lon: pos.coords.longitude }),
+        () => resolve(null),
+        { enableHighAccuracy: false, timeout: 4500, maximumAge: 300000 }
+      );
     });
+
+    let coords = null;
+    let sourceTag = "Thời tiết thực (Khu vực)";
+
+    if (requestExactGps) {
+      coords = await tryGps();
+      if (coords) sourceTag = "Thời tiết thực (GPS)";
+    } else if (navigator.permissions && navigator.geolocation) {
+      try {
+        const perm = await navigator.permissions.query({ name: "geolocation" });
+        if (perm.state === "granted") {
+          coords = await tryGps();
+          if (coords) sourceTag = "Thời tiết thực (GPS)";
+        }
+      } catch (e) {}
+    }
+
+    if (!coords) {
+      const ipLoc = await fetchIpRegionCoords();
+      if (ipLoc) {
+        coords = { lat: ipLoc.lat, lon: ipLoc.lon, name: ipLoc.name };
+        sourceTag = "Thời tiết thực";
+      }
+    }
+
+    if (coords) {
+      try {
+        return await fetchRealOpenMeteo(coords.lat, coords.lon, coords.name, sourceTag);
+      } catch (e) {}
+    }
+
+    notifyUI();
+    return current;
+  }
+
+  function syncWithGeolocation() {
+    return syncAutoRealTime(true);
   }
 
   function setVisualPreview(condIndex) {
     current = {
       condition: condIndex,
-      source: "Xem thử giao diện",
-      tempC: null,
-      label: NAMES_VI[condIndex]
+      source: "Xem thử thủ công",
+      tempC: current.tempC,
+      precipMm: 0,
+      cloudPct: 0,
+      cityName: current.cityName,
+      updatedTimeStr: formatHHMM(),
+      isPreviewOverride: true
     };
-    if (condIndex === 4) {
-      nextLightning = 0.25; // Immediate dramatic lightning bolt on Storm preview!
-    }
+    if (condIndex === 4) nextLightning = 0.25;
     notifyUI();
   }
 
@@ -189,7 +314,6 @@ window.BlockWeather = (function () {
     const devW = document.getElementById("devWeather");
     const frame = document.getElementById("phoneFrame");
 
-    // Apply live weather-reactive theme class directly to phoneFrame so the ENTIRE UI palette adapts smoothly!
     if (frame) {
       CLASSES.forEach(cls => frame.classList.remove(cls));
       if (window.BlockState.data.settings.weather) {
@@ -197,14 +321,27 @@ window.BlockWeather = (function () {
       }
     }
 
-    const tempStr = current.tempC !== null ? ` • ${Math.round(current.tempC)}°C` : "";
+    const tempStr = current.tempC !== null && current.tempC !== undefined ? ` ${Math.round(current.tempC)}°C` : "";
+    const shortCity = current.cityName ? current.cityName.split(",")[0] : "";
+    const timeBadge = current.updatedTimeStr ? ` • ${current.updatedTimeStr}` : "";
+
     if (iconEl) iconEl.textContent = ICONS[current.condition];
-    if (mainEl) mainEl.textContent = NAMES_VI[current.condition] + tempStr;
-    if (srcEl) srcEl.textContent = current.source;
-    if (moodEl) moodEl.textContent = MOODS[current.condition];
+    if (mainEl) mainEl.textContent = `${NAMES_VI[current.condition]}${tempStr}`;
+    if (srcEl) srcEl.textContent = current.isPreviewOverride
+      ? `Xem thử • Bấm để về thực tế`
+      : `📍 ${shortCity}${timeBadge}`;
+
+    if (moodEl) {
+      moodEl.textContent = current.isPreviewOverride
+        ? `${MOODS[current.condition]} (Đang xem thử)`
+        : `📍 ${current.cityName}${tempStr} — ${MOODS[current.condition]}`;
+    }
+
     if (setSrc) setSrc.textContent = current.source;
-    if (setDesc) setDesc.textContent = `${NAMES_VI[current.condition]}${tempStr} • Nguồn: ${current.source} (${current.label})`;
-    if (devW) devW.textContent = `${NAMES_VI[current.condition]} (${current.source})`;
+    if (setDesc) {
+      setDesc.textContent = `📍 ${current.cityName} • ${NAMES_VI[current.condition]}${tempStr} (Mây ${current.cloudPct}%, Mưa ${current.precipMm}mm) • Cập nhật lúc ${current.updatedTimeStr || "--:--"}`;
+    }
+    if (devW) devW.textContent = `${NAMES_VI[current.condition]}${tempStr} (${shortCity})`;
 
     if (window.BlockAudio) window.BlockAudio.updateWeatherAmbience(current.condition);
   }
@@ -218,33 +355,35 @@ window.BlockWeather = (function () {
     if (!window.BlockState.data.settings.weather) return;
     const c = current.condition;
     const now = performance.now() * 0.001;
+    const hr = new Date().getHours();
 
-    // 1. Rich Full-Screen Dynamic Sky Atmosphere
+    // 1. Dynamic Real-Time Sky Gradient (even Sunny shifts subtly between Dawn / Noon / Golden Sunset!)
     const grad = ctx.createLinearGradient(0, 0, 0, h);
     if (c === 0) {
-      // Sunlit vibrant azure-gold horizon
-      grad.addColorStop(0, "rgba(14, 116, 184, 0.44)");
-      grad.addColorStop(0.55, "rgba(56, 189, 248, 0.14)");
-      grad.addColorStop(1, "rgba(245, 158, 11, 0.22)");
+      if (hr >= 16 && hr < 18) {
+        // Golden afternoon sunset tint
+        grad.addColorStop(0, "rgba(180, 83, 9, 0.36)");
+        grad.addColorStop(0.55, "rgba(249, 115, 22, 0.18)");
+        grad.addColorStop(1, "rgba(76, 29, 149, 0.24)");
+      } else {
+        grad.addColorStop(0, "rgba(14, 116, 184, 0.44)");
+        grad.addColorStop(0.55, "rgba(56, 189, 248, 0.14)");
+        grad.addColorStop(1, "rgba(245, 158, 11, 0.22)");
+      }
     } else if (c === 1) {
-      // Dreamy silver-lavender cloudy mist
       grad.addColorStop(0, "rgba(100, 116, 139, 0.34)");
       grad.addColorStop(0.6, "rgba(71, 85, 105, 0.16)");
       grad.addColorStop(1, "rgba(30, 41, 59, 0.24)");
     } else if (c === 2) {
-      // Cool teal-sapphire rain
       grad.addColorStop(0, "rgba(14, 58, 99, 0.48)");
       grad.addColorStop(1, "rgba(15, 23, 42, 0.28)");
     } else if (c === 3) {
-      // Deep torrential storm cobalt
       grad.addColorStop(0, "rgba(15, 23, 58, 0.62)");
       grad.addColorStop(1, "rgba(7, 13, 30, 0.42)");
     } else if (c === 4) {
-      // Electric violet thunderstorm
       grad.addColorStop(0, "rgba(30, 15, 65, 0.68)");
       grad.addColorStop(1, "rgba(10, 8, 26, 0.50)");
     } else {
-      // Deep starry midnight cosmos with aurora shimmer
       grad.addColorStop(0, "rgba(4, 9, 32, 0.62)");
       grad.addColorStop(0.5, "rgba(24, 24, 72, 0.30)");
       grad.addColorStop(1, "rgba(13, 148, 136, 0.14)");
@@ -261,7 +400,7 @@ window.BlockWeather = (function () {
       for (let i = 0; i < 10; i++) {
         ctx.rotate((Math.PI * 2) / 10);
         const ray = ctx.createLinearGradient(0, 0, 0, 260);
-        ray.addColorStop(0, "rgba(253, 224, 71, 0.20)");
+        ray.addColorStop(0, "rgba(253, 224, 71, 0.22)");
         ray.addColorStop(1, "rgba(253, 224, 71, 0)");
         ctx.fillStyle = ray;
         ctx.beginPath();
@@ -275,8 +414,8 @@ window.BlockWeather = (function () {
       ctx.restore();
 
       const sunGrad = ctx.createRadialGradient(sx, sy, 8, sx, sy, 135);
-      sunGrad.addColorStop(0, "rgba(254, 249, 195, 0.82)");
-      sunGrad.addColorStop(0.28, "rgba(251, 191, 36, 0.36)");
+      sunGrad.addColorStop(0, "rgba(254, 249, 195, 0.84)");
+      sunGrad.addColorStop(0.28, "rgba(251, 191, 36, 0.38)");
       sunGrad.addColorStop(1, "rgba(251, 191, 36, 0)");
       ctx.fillStyle = sunGrad;
       ctx.beginPath();
@@ -294,9 +433,8 @@ window.BlockWeather = (function () {
       }
     }
 
-    // 3. NIGHT: Crescent Moon + Twinkling Stars + Shooting Stars + Subtle Aurora Ribbon
+    // 3. NIGHT: Crescent Moon + Twinkling Stars + Shooting Stars + Aurora
     if (c === 5) {
-      // Soft Aurora Borealis ribbon
       ctx.save();
       const aur = ctx.createLinearGradient(0, 80, w, 240);
       aur.addColorStop(0, "rgba(45, 212, 191, 0)");
@@ -321,7 +459,6 @@ window.BlockWeather = (function () {
         ctx.fill();
       }
 
-      // Crescent Moon with soft glow halo
       const mx = w * 0.80, my = 104;
       const mHalo = ctx.createRadialGradient(mx, my, 12, mx, my, 68);
       mHalo.addColorStop(0, "rgba(226, 232, 240, 0.36)");
@@ -334,7 +471,6 @@ window.BlockWeather = (function () {
       ctx.fillStyle = "#080f2b";
       ctx.beginPath(); ctx.arc(mx + 8, my - 5, 18, 0, Math.PI * 2); ctx.fill();
 
-      // Occasional Shooting Star
       nextMeteor -= dt;
       if (nextMeteor <= 0) {
         shootingStars.push({ x: w * (0.3 + Math.random() * 0.65), y: 50 + Math.random() * 140, vx: -280, vy: 135, life: 0.75 });
@@ -354,7 +490,7 @@ window.BlockWeather = (function () {
       shootingStars = shootingStars.filter(m => m.life > 0);
     }
 
-    // 4. CLOUDS: Multi-Layer Parallax Volumetric Puffs
+    // 4. CLOUDS
     if (c === 1 || c === 2 || c === 3 || c === 4) {
       for (const cl of clouds) {
         cl.x += cl.spd * (c >= 3 ? 1.8 : 1.0) * dt;
@@ -370,7 +506,7 @@ window.BlockWeather = (function () {
       }
     }
 
-    // 5. RAIN / HEAVY RAIN / THUNDERSTORM: Slanted Glistening Rain + Bottom Splash Ripples
+    // 5. RAIN / HEAVY RAIN / THUNDERSTORM
     if (c === 2 || c === 3 || c === 4) {
       const count = c === 2 ? 75 : 155;
       const windX = c === 2 ? -55 : -115;
@@ -403,7 +539,7 @@ window.BlockWeather = (function () {
       splashes = splashes.filter(s => s.alpha > 0);
     }
 
-    // 6. THUNDERSTORM: Jagged Forked Lightning Bolts + Sky Flash
+    // 6. THUNDERSTORM LIGHTNING
     if (c === 4) {
       nextLightning -= dt;
       if (nextLightning <= 0) {
@@ -434,5 +570,5 @@ window.BlockWeather = (function () {
     }
   }
 
-  return { init, resize, syncWithGeolocation, fetchRealOpenMeteo, setVisualPreview, notifyUI, render, get current() { return current; } };
+  return { init, resize, syncAutoRealTime, syncWithGeolocation, fetchRealOpenMeteo, setVisualPreview, notifyUI, render, get current() { return current; } };
 })();

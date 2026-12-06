@@ -494,6 +494,14 @@
     window.BlockState.data.settings.vibration = e.target.checked;
     window.BlockState.save();
   });
+  const btnBackLiveWeather = document.getElementById("btnBackLiveWeather");
+  if (btnBackLiveWeather) {
+    btnBackLiveWeather.addEventListener("click", async () => {
+      showToast("🌍 Đang cập nhật thời tiết thực tại khu vực của bạn...");
+      const res = await window.BlockWeather.syncAutoRealTime(true);
+      showToast(`📍 ${res.cityName}: ${res.tempC !== null ? Math.round(res.tempC) + "°C" : res.source}`);
+    });
+  }
   document.getElementById("btnSyncWeatherNow").addEventListener("click", async () => {
     showToast("Đang lấy thời tiết thực Open-Meteo...");
     const res = await window.BlockWeather.syncWithGeolocation();

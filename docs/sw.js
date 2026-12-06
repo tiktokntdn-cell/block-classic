@@ -1,4 +1,4 @@
-const CACHE_NAME = "block-classic-pwa-v6";
+const CACHE_NAME = "block-classic-pwa-v7";
 const ASSETS = [
   "./",
   "./index.html",
@@ -32,8 +32,8 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   const url = event.request.url;
-  // Always fetch live Open-Meteo weather from network (fallback handled inside weather.js)
-  if (url.includes("open-meteo.com")) {
+  // Always fetch live Open-Meteo & Geolocation APIs fresh from network
+  if (url.includes("open-meteo.com") || url.includes("geojs.io") || url.includes("ipwho.is") || url.includes("bigdatacloud.net")) {
     return;
   }
   event.respondWith(
