@@ -325,6 +325,33 @@
             </div>
           </div>
 
+          <!-- 5-Star Rating & Feedback Modal -->
+          <div id="rateModal" class="interstitial-overlay hidden">
+            <div class="interstitial-card rate-modal-card">
+              <h3 id="rateModalTitle">⭐ Đánh Giá BLOCK CLASSIC</h3>
+              <p class="small-note" id="rateModalSub">Anh/bạn thấy game xếp gạch thế nào? Chấm sao &amp; gửi góp ý giúp game hay hơn nữa nhé!</p>
+              <div class="rate-star-row" id="rateStarRow">
+                <button class="rate-star lit" data-star="1">★</button>
+                <button class="rate-star lit" data-star="2">★</button>
+                <button class="rate-star lit" data-star="3">★</button>
+                <button class="rate-star lit" data-star="4">★</button>
+                <button class="rate-star lit" data-star="5">★</button>
+              </div>
+              <div class="rate-mood-text" id="rateMoodText">🤩 Quá đỉnh! — Cảm ơn bạn đã ủng hộ 5 sao!</div>
+              <div class="rate-tags" id="rateTagRow">
+                <button class="rate-tag" data-tag="tower_3d">🔥 Tháp 3D Cực Cuốn</button>
+                <button class="rate-tag" data-tag="voice_fun">🎀 Giọng Hài</button>
+                <button class="rate-tag" data-tag="weather">☀️ Thời Tiết Đẹp</button>
+                <button class="rate-tag" data-tag="suggest">💡 Góp Ý Mới</button>
+              </div>
+              <textarea id="rateCommentInput" class="rate-textarea" rows="3" maxlength="300" placeholder="Viết góp ý hoặc ý tưởng tính năng mới tại đây..."></textarea>
+              <div class="modal-actions">
+                <button class="btn-primary-glow" id="btnSubmitRating">⭐ Gửi &amp; Đánh giá CH Play (+50 🪙)</button>
+                <button class="btn-secondary" id="btnRateLater">Để Sau</button>
+              </div>
+            </div>
+          </div>
+
           <!-- Test Interstitial Overlay -->
           <div id="interstitialOverlay" class="interstitial-overlay hidden">
             <div class="interstitial-card">
@@ -404,6 +431,7 @@
               </div>
 
               <button class="btn-secondary" id="btnTestVoiceLine">🗣️ Nghe thử 1 câu cà khịa!</button>
+              <button class="btn-secondary btn-rate-settings" id="btnOpenRateFromSettings">⭐ Đánh giá 5 sao &amp; Viết góp ý (+50 🪙)</button>
               <button class="btn-danger-ghost" id="btnResetProgress">🗑 Đặt lại dữ liệu offline</button>
             </div>
           </section>
@@ -545,10 +573,11 @@
   <script src="js/voice.js?v=13"></script>
   <script src="js/weather.js?v=13"></script>
   <script src="js/fireworks.js?v=14"></script>
+  <script src="js/rateFeedback.js?v=15"></script>
   <script src="js/modeClassic.js?v=10"></script>
   <script src="js/modeNormal.js"></script>
   <script src="js/modeHard3D.js"></script>
-  <script src="js/app.js?v=14"></script>
+  <script src="js/app.js?v=15"></script>
   <script src="android-store.js"></script>
 </body>
 </html>

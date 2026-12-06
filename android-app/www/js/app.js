@@ -377,6 +377,7 @@
                : (mode === "normal" ? window.BlockState.data.bestNormal : window.BlockState.data.bestHard);
     document.getElementById("goModeBest").textContent = "Kỷ lục: " + best.toLocaleString();
     navigateTo("gameover");
+    if (window.BlockRateModal) window.BlockRateModal.maybeAutoPrompt(window.BlockState.data.totalGames);
 
     if (!window.BlockState.data.isPremium) {
       window.BlockState.data.matchesSinceAd++;
@@ -825,6 +826,13 @@
 
   window.BlockWeather.init(document.getElementById("weatherCanvas"));
   if (window.BlockFireworks) window.BlockFireworks.init(document.getElementById("fireworksCanvas"));
+  if (window.BlockRateModal) {
+    window.BlockRateModal.init(showToast);
+    const bSetRate = document.getElementById("btnOpenRateFromSettings");
+    if (bSetRate) bSetRate.addEventListener("click", () => window.BlockRateModal.open());
+    const bDevRate = document.getElementById("devTestRateModal");
+    if (bDevRate) bDevRate.addEventListener("click", () => window.BlockRateModal.open());
+  }
   refreshAllUI();
   window.BlockAudio.toggleMusic(window.BlockState.data.settings.music);
   window.addEventListener("resize", () => {
